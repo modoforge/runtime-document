@@ -1,0 +1,1 @@
+"""PaddleOCR-VL runtime commands."""

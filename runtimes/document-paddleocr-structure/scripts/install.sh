@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Install the PP-StructureV3 document analysis runtime.
+
+set -euo pipefail
+
+RUNTIME_NAME="document-paddleocr-structure"
+RUNTIME_PROFILES=(cpu cuda)
+RUNTIME_CUDA_PROFILES=(cuda)
+RUNTIME_PYTHON_MIN="3.10"
+RUNTIME_PYTHON_MAX_EXCLUSIVE="3.14"
+RUNTIME_UV_PYTHON_VERSION="${UV_PYTHON_VERSION:-3.12}"
+RUNTIME_DEFAULT_CUDA_TAG="cu129"
+RUNTIME_CUDA_TAGS=(cu126 cu129 cu130)
+
+runtime_usage_extra() {
+  echo "Linux system libraries (Debian/Ubuntu): libgl1 libglib2.0-0; ARM64 also needs libopenblas0-pthread"
+}
+
+RUNTIME_LAUNCHERS=(
+  analyze analyze
+  doctor doctor
+  providers providers
+  manifest manifest
+  models-list "models list"
+  models-pull "models pull"
+  models-prefetch "models prefetch"
+)
+
+runtime_install_dependencies() {
+  install_paddle_backend "${VENV_PY}" "${CUDA_TAG:-cpu}" installer_venv_pip install || return $?
+  installer_venv_pip install "${PACKAGE_ROOT}" || return $?
+}
+
+source "$(dirname "$0")/install-paddle.sh"
+source "$(dirname "$0")/install-common.sh"
+installer_main "$@"

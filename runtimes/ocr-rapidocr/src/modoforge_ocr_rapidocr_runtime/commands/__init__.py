@@ -1,0 +1,1 @@
+"""RapidOCR runtime commands."""
