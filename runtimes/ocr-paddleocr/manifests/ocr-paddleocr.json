@@ -1,0 +1,284 @@
+{
+  "default_model": "PP-OCRv6",
+  "features": {
+    "capabilities": [
+      "video",
+      "video_detection",
+      "orientation",
+      "handwriting",
+      "vertical_text",
+      "rotated_text",
+      "reading_order",
+      "word_geometry"
+    ],
+    "language_hints": "multiple"
+  },
+  "kind": "ocr",
+  "provider": "paddleocr",
+  "supported_models": [
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "multilingual",
+        "text_geometry"
+      ],
+      "id": "PP-OCRv6",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr",
+      "recommended_for": [
+        "video_frames",
+        "subtitles",
+        "scene_text"
+      ],
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "zh-Hans",
+        "zh-Hant",
+        "en",
+        "ja",
+        "af",
+        "az-Latn",
+        "bs",
+        "ca",
+        "cs",
+        "cy",
+        "da",
+        "de",
+        "es",
+        "et",
+        "eu",
+        "fi",
+        "fr",
+        "ga",
+        "gl",
+        "hr",
+        "hu",
+        "id",
+        "is",
+        "it",
+        "ku-Latn",
+        "la",
+        "lb",
+        "lt",
+        "lv",
+        "mi",
+        "ms",
+        "mt",
+        "nl",
+        "no",
+        "oc",
+        "pl",
+        "pt",
+        "qu",
+        "rm",
+        "ro",
+        "sr-Latn",
+        "sk",
+        "sl",
+        "sq",
+        "sv",
+        "sw",
+        "tl",
+        "tr",
+        "uz-Latn",
+        "vi"
+      ]
+    },
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "multilingual",
+        "text_geometry"
+      ],
+      "id": "eslav_PP-OCRv5_mobile_rec",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr-v5",
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "en",
+        "ru",
+        "be",
+        "uk"
+      ]
+    },
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "multilingual",
+        "text_geometry"
+      ],
+      "id": "arabic_PP-OCRv5_mobile_rec",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr-v5",
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "en",
+        "ar",
+        "fa",
+        "ug",
+        "ur",
+        "ps",
+        "ku-Arab",
+        "sd-Arab",
+        "bal-Arab"
+      ]
+    },
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "multilingual",
+        "text_geometry"
+      ],
+      "id": "cyrillic_PP-OCRv5_mobile_rec",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr-v5",
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "en",
+        "ru",
+        "sr-Cyrl",
+        "be",
+        "bg",
+        "uk",
+        "mn",
+        "abq",
+        "ady",
+        "kbd",
+        "av",
+        "dar",
+        "inh",
+        "ce",
+        "lbe",
+        "lez",
+        "tab"
+      ]
+    },
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "multilingual",
+        "text_geometry"
+      ],
+      "id": "devanagari_PP-OCRv5_mobile_rec",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr-v5",
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "en",
+        "hi",
+        "mr",
+        "ne",
+        "bh",
+        "mai",
+        "ang",
+        "bho",
+        "mah",
+        "sck",
+        "new",
+        "gom",
+        "sa",
+        "bgc"
+      ]
+    },
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "text_geometry"
+      ],
+      "id": "korean_PP-OCRv5_mobile_rec",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr-v5",
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "en",
+        "ko"
+      ]
+    },
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "text_geometry"
+      ],
+      "id": "th_PP-OCRv5_mobile_rec",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr-v5",
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "en",
+        "th"
+      ]
+    },
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "text_geometry"
+      ],
+      "id": "el_PP-OCRv5_mobile_rec",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr-v5",
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "en",
+        "el"
+      ]
+    },
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "text_geometry"
+      ],
+      "id": "te_PP-OCRv5_mobile_rec",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr-v5",
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "en",
+        "te"
+      ]
+    },
+    {
+      "capabilities": [
+        "scene_text",
+        "document_text",
+        "text_geometry"
+      ],
+      "id": "ta_PP-OCRv5_mobile_rec",
+      "license": "Apache-2.0",
+      "model_family": "pp-ocr-v5",
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "en",
+        "ta"
+      ]
+    }
+  ]
+}

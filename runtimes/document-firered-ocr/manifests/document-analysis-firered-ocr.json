@@ -1,0 +1,75 @@
+{
+  "default_model": "FireRed-OCR-2B",
+  "features": {
+    "capabilities": {
+      "formulas": {
+        "default": true,
+        "overridable": false
+      },
+      "html": {
+        "default": true,
+        "overridable": false
+      },
+      "layout": {
+        "default": true,
+        "overridable": false
+      },
+      "markdown": {
+        "default": true,
+        "overridable": false
+      },
+      "multipage": {
+        "default": true,
+        "overridable": false
+      },
+      "reading_order": {
+        "default": true,
+        "overridable": false
+      },
+      "tables": {
+        "default": true,
+        "overridable": false
+      }
+    },
+    "input_formats": [
+      "pdf",
+      "png",
+      "jpeg",
+      "tiff",
+      "bmp",
+      "webp"
+    ],
+    "language_hints": "none"
+  },
+  "kind": "document-analysis",
+  "provider": "firered-ocr",
+  "supported_models": [
+    {
+      "capabilities": [
+        "layout",
+        "reading_order",
+        "tables",
+        "formulas",
+        "markdown",
+        "html"
+      ],
+      "id": "FireRed-OCR-2B",
+      "license": "Apache-2.0",
+      "model_family": "qwen3-vl",
+      "recommended_for": [
+        "complex_documents",
+        "tables",
+        "formulas",
+        "wild_documents"
+      ],
+      "revision": "main",
+      "source": "FireRedTeam/FireRed-OCR",
+      "source_type": "huggingface",
+      "status": "stable",
+      "supported_languages": [
+        "zh",
+        "en"
+      ]
+    }
+  ]
+}

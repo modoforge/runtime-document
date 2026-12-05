@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "modoforge-document-paddleocr-structure-runtime"
+version = "0.1.0"
+description = "Standalone PP-StructureV3 document analysis runtime for ModoForge"
+requires-python = ">=3.10,<3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "ModoForge" }]
+dependencies = [
+    "langcodes>=3.5,<4",
+    "paddleocr[doc-parser]>=3.4,<4",
+]
+
+[project.scripts]
+modoforge-document-paddleocr-structure-runtime = "modoforge_document_paddleocr_structure_runtime.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "src/modoforge_document_paddleocr_structure_runtime",
+    "src/modoforge_runtime_common",
+    "src/modoforge_runtime_protocol",
+]

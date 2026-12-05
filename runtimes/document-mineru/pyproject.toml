@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "modoforge-document-mineru-runtime"
+version = "0.1.0"
+description = "Standalone MinerU 3.4 document analysis runtime for ModoForge"
+requires-python = ">=3.10,<3.14"
+license = { text = "MinerU Open Source License" }
+authors = [{ name = "ModoForge" }]
+dependencies = [
+    "langcodes>=3.5,<4",
+    "mineru[pipeline]>=3.4,<3.5",
+]
+
+[project.scripts]
+modoforge-document-mineru-runtime = "modoforge_document_mineru_runtime.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "src/modoforge_document_mineru_runtime",
+    "src/modoforge_runtime_common",
+    "src/modoforge_runtime_protocol",
+]

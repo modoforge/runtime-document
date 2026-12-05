@@ -1,0 +1,88 @@
+{
+  "default_model": "PaddleOCR-VL-1.6",
+  "features": {
+    "capabilities": {
+      "charts": {
+        "default": false,
+        "overridable": true
+      },
+      "figures": {
+        "default": true,
+        "overridable": false
+      },
+      "formulas": {
+        "default": true,
+        "overridable": false
+      },
+      "html": {
+        "default": true,
+        "overridable": false
+      },
+      "layout": {
+        "default": true,
+        "overridable": true
+      },
+      "markdown": {
+        "default": true,
+        "overridable": false
+      },
+      "multipage": {
+        "default": true,
+        "overridable": false
+      },
+      "reading_order": {
+        "default": true,
+        "overridable": false
+      },
+      "seals": {
+        "default": false,
+        "overridable": true
+      },
+      "tables": {
+        "default": true,
+        "overridable": false
+      }
+    },
+    "input_formats": [
+      "pdf",
+      "png",
+      "jpeg",
+      "tiff",
+      "bmp",
+      "webp"
+    ],
+    "language_hints": "none"
+  },
+  "kind": "document-analysis",
+  "provider": "paddleocr-vl",
+  "supported_models": [
+    {
+      "capabilities": [
+        "layout",
+        "reading_order",
+        "tables",
+        "formulas",
+        "charts",
+        "seals",
+        "markdown",
+        "html",
+        "cross_page_restructure"
+      ],
+      "id": "PaddleOCR-VL-1.6",
+      "license": "Apache-2.0",
+      "model_family": "paddleocr-vl",
+      "recommended_for": [
+        "complex_documents",
+        "multilingual_documents",
+        "long_documents"
+      ],
+      "source": "PaddlePaddle/PaddleOCR-VL-1.6",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "zh",
+        "en"
+      ]
+    }
+  ]
+}

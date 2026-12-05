@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "modoforge-document-paddleocr-vl-runtime"
+version = "0.1.0"
+description = "Standalone full-pipeline PaddleOCR-VL document analysis runtime for ModoForge"
+requires-python = ">=3.10,<3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "ModoForge" }]
+dependencies = [
+    "paddleocr[doc-parser]>=3.7,<4",
+]
+
+[project.scripts]
+modoforge-document-paddleocr-vl-runtime = "modoforge_document_paddleocr_vl_runtime.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "src/modoforge_document_paddleocr_vl_runtime",
+    "src/modoforge_runtime_common",
+    "src/modoforge_runtime_protocol",
+]

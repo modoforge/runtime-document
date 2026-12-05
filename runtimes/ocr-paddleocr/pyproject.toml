@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "modoforge-ocr-paddleocr-runtime"
+version = "0.1.0"
+description = "Standalone PaddleOCR runtime for ModoForge"
+requires-python = ">=3.10,<3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "ModoForge" }]
+dependencies = [
+    "av>=12,<17",
+    "langcodes>=3.4,<4",
+    "numpy>=1.26,<3",
+    "Pillow>=10.4",
+    "paddleocr>=3.4,<4",
+]
+
+[project.scripts]
+modoforge-ocr-paddleocr-runtime = "modoforge_ocr_paddleocr_runtime.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "src/modoforge_ocr_paddleocr_runtime",
+    "src/modoforge_runtime_common",
+    "src/modoforge_runtime_protocol",
+]

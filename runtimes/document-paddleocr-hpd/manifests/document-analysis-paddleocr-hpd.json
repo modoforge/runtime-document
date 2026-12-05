@@ -1,0 +1,92 @@
+{
+  "default_model": "HPD-Parsing",
+  "features": {
+    "capabilities": {
+      "charts": {
+        "default": true,
+        "overridable": false
+      },
+      "figures": {
+        "default": true,
+        "overridable": false
+      },
+      "formulas": {
+        "default": true,
+        "overridable": false
+      },
+      "html": {
+        "default": true,
+        "overridable": false
+      },
+      "layout": {
+        "default": true,
+        "overridable": false
+      },
+      "markdown": {
+        "default": true,
+        "overridable": false
+      },
+      "multipage": {
+        "default": true,
+        "overridable": false
+      },
+      "reading_order": {
+        "default": true,
+        "overridable": false
+      },
+      "seals": {
+        "default": true,
+        "overridable": false
+      },
+      "tables": {
+        "default": true,
+        "overridable": false
+      }
+    },
+    "input_formats": [
+      "pdf",
+      "png",
+      "jpeg",
+      "tiff",
+      "bmp",
+      "webp"
+    ],
+    "language_hints": "none"
+  },
+  "kind": "document-analysis",
+  "provider": "paddleocr-hpd",
+  "supported_models": [
+    {
+      "capabilities": [
+        "layout",
+        "reading_order",
+        "tables",
+        "formulas",
+        "figures",
+        "charts",
+        "seals",
+        "markdown",
+        "html",
+        "hierarchical_parallel_decoding",
+        "p-mtp"
+      ],
+      "id": "HPD-Parsing",
+      "license": "Apache-2.0",
+      "model_family": "hpd-parsing",
+      "recommended_for": [
+        "high_throughput",
+        "complex_documents",
+        "chinese_documents",
+        "formula_documents"
+      ],
+      "revision": "main",
+      "source": "PaddlePaddle/HPD-Parsing",
+      "source_type": "huggingface",
+      "status": "stable",
+      "supported_languages": [
+        "zh",
+        "en"
+      ]
+    }
+  ]
+}

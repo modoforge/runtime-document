@@ -1,0 +1,1 @@
+"""FireRed-OCR runtime commands."""

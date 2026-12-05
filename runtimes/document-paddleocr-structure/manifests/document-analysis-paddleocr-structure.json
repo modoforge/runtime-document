@@ -1,0 +1,279 @@
+{
+  "default_model": "PP-OCRv6_small",
+  "features": {
+    "capabilities": {
+      "charts": {
+        "default": false,
+        "overridable": true
+      },
+      "figures": {
+        "default": true,
+        "overridable": false
+      },
+      "formulas": {
+        "default": true,
+        "overridable": true
+      },
+      "html": {
+        "default": true,
+        "overridable": false
+      },
+      "layout": {
+        "default": true,
+        "overridable": false
+      },
+      "markdown": {
+        "default": true,
+        "overridable": false
+      },
+      "multipage": {
+        "default": true,
+        "overridable": false
+      },
+      "reading_order": {
+        "default": true,
+        "overridable": false
+      },
+      "seals": {
+        "default": false,
+        "overridable": true
+      },
+      "tables": {
+        "default": true,
+        "overridable": true
+      }
+    },
+    "input_formats": [
+      "pdf",
+      "png",
+      "jpeg",
+      "tiff",
+      "bmp",
+      "webp"
+    ],
+    "language_hints": "multiple"
+  },
+  "kind": "document-analysis",
+  "provider": "paddleocr-structure",
+  "supported_models": [
+    {
+      "capabilities": [
+        "layout",
+        "reading_order",
+        "tables",
+        "formulas",
+        "markdown",
+        "html"
+      ],
+      "id": "PP-OCRv6_tiny",
+      "license": "Apache-2.0",
+      "model_family": "pp-structure-v3-pp-ocr-v6",
+      "recommended_for": [
+        "low_resource",
+        "high_throughput"
+      ],
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "zh-Hans",
+        "zh-Hant",
+        "en",
+        "ja",
+        "af",
+        "az-Latn",
+        "bs",
+        "ca",
+        "cs",
+        "cy",
+        "da",
+        "de",
+        "es",
+        "et",
+        "eu",
+        "fi",
+        "fr",
+        "ga",
+        "gl",
+        "hr",
+        "hu",
+        "id",
+        "is",
+        "it",
+        "ku-Latn",
+        "la",
+        "lb",
+        "lt",
+        "lv",
+        "mi",
+        "ms",
+        "mt",
+        "nl",
+        "no",
+        "oc",
+        "pl",
+        "pt",
+        "qu",
+        "rm",
+        "ro",
+        "sr-Latn",
+        "sk",
+        "sl",
+        "sq",
+        "sv",
+        "sw",
+        "tl",
+        "tr",
+        "uz-Latn",
+        "vi"
+      ]
+    },
+    {
+      "capabilities": [
+        "layout",
+        "reading_order",
+        "tables",
+        "formulas",
+        "markdown",
+        "html"
+      ],
+      "id": "PP-OCRv6_small",
+      "license": "Apache-2.0",
+      "model_family": "pp-structure-v3-pp-ocr-v6",
+      "recommended_for": [
+        "cpu",
+        "structured_documents",
+        "balanced"
+      ],
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "zh-Hans",
+        "zh-Hant",
+        "en",
+        "ja",
+        "af",
+        "az-Latn",
+        "bs",
+        "ca",
+        "cs",
+        "cy",
+        "da",
+        "de",
+        "es",
+        "et",
+        "eu",
+        "fi",
+        "fr",
+        "ga",
+        "gl",
+        "hr",
+        "hu",
+        "id",
+        "is",
+        "it",
+        "ku-Latn",
+        "la",
+        "lb",
+        "lt",
+        "lv",
+        "mi",
+        "ms",
+        "mt",
+        "nl",
+        "no",
+        "oc",
+        "pl",
+        "pt",
+        "qu",
+        "rm",
+        "ro",
+        "sr-Latn",
+        "sk",
+        "sl",
+        "sq",
+        "sv",
+        "sw",
+        "tl",
+        "tr",
+        "uz-Latn",
+        "vi"
+      ]
+    },
+    {
+      "capabilities": [
+        "layout",
+        "reading_order",
+        "tables",
+        "formulas",
+        "markdown",
+        "html"
+      ],
+      "id": "PP-OCRv6_medium",
+      "license": "Apache-2.0",
+      "model_family": "pp-structure-v3-pp-ocr-v6",
+      "recommended_for": [
+        "accuracy",
+        "structured_documents",
+        "tables",
+        "formulas"
+      ],
+      "source": "PaddlePaddle/PaddleOCR",
+      "source_type": "paddleocr_builtin",
+      "status": "stable",
+      "supported_languages": [
+        "zh-Hans",
+        "zh-Hant",
+        "en",
+        "ja",
+        "af",
+        "az-Latn",
+        "bs",
+        "ca",
+        "cs",
+        "cy",
+        "da",
+        "de",
+        "es",
+        "et",
+        "eu",
+        "fi",
+        "fr",
+        "ga",
+        "gl",
+        "hr",
+        "hu",
+        "id",
+        "is",
+        "it",
+        "ku-Latn",
+        "la",
+        "lb",
+        "lt",
+        "lv",
+        "mi",
+        "ms",
+        "mt",
+        "nl",
+        "no",
+        "oc",
+        "pl",
+        "pt",
+        "qu",
+        "rm",
+        "ro",
+        "sr-Latn",
+        "sk",
+        "sl",
+        "sq",
+        "sv",
+        "sw",
+        "tl",
+        "tr",
+        "uz-Latn",
+        "vi"
+      ]
+    }
+  ]
+}

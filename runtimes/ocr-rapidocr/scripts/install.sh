@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Install the RapidOCR ONNX Runtime CPU runtime.
+
+set -euo pipefail
+
+RUNTIME_NAME="ocr-rapidocr"
+RUNTIME_PROFILES=(cpu apple-silicon)
+RUNTIME_PYTHON_MIN="3.10"
+RUNTIME_PYTHON_MAX_EXCLUSIVE="3.14"
+RUNTIME_UV_PYTHON_VERSION="${UV_PYTHON_VERSION:-3.12}"
+
+RUNTIME_LAUNCHERS=(
+  recognize recognize
+  detect-video-text detect-video-text
+  recognize-video recognize-video
+  doctor doctor
+  providers providers
+  manifest manifest
+  models-list "models list"
+  models-pull "models pull"
+)
+
+runtime_install_dependencies() {
+  if [[ "${PROFILE}" == "apple-silicon" && "$(uname -s)-$(uname -m)" != "Darwin-arm64" ]]; then
+    echo "apple-silicon profile requires macOS arm64" >&2
+    return 2
+  fi
+  installer_venv_pip install --upgrade pip wheel || return $?
+  installer_venv_pip install "${PACKAGE_ROOT}" || return $?
+}
+
+source "$(dirname "$0")/install-common.sh"
+installer_main "$@"

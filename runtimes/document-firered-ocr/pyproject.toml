@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "modoforge-document-firered-ocr-runtime"
+version = "0.1.0"
+description = "Standalone FireRed-OCR document analysis runtime for ModoForge"
+requires-python = ">=3.10,<3.14"
+license = { text = "Apache-2.0" }
+authors = [{ name = "ModoForge" }]
+dependencies = [
+    "accelerate>=1.10,<2",
+    "huggingface-hub>=0.34,<2",
+    "pillow>=11,<13",
+    "pymupdf>=1.26,<2",
+    "qwen-vl-utils>=0.0.14,<1",
+    "transformers>=4.57,<6",
+]
+
+[project.scripts]
+modoforge-document-firered-ocr-runtime = "modoforge_document_firered_ocr_runtime.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "src/modoforge_document_firered_ocr_runtime",
+    "src/modoforge_runtime_common",
+    "src/modoforge_runtime_protocol",
+]
