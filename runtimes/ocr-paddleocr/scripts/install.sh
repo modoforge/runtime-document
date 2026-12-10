@@ -29,11 +29,13 @@ RUNTIME_LAUNCHERS=(
 
 runtime_install_dependencies() {
   install_paddle_backend "${VENV_PY}" "${CUDA_TAG:-cpu}" installer_venv_pip install || return $?
-  installer_venv_pip install "${PACKAGE_ROOT}" || return $?
+  installer_venv_pip install "${RUNTIME_COMMON_ROOT}" "${PACKAGE_ROOT}" || return $?
   PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True MODOFORGE_MODELS_DIR="${MODELS_ROOT}" \
     "${VENV_PY}" -m modoforge_ocr_paddleocr_runtime doctor
 }
 
 source "$(dirname "$0")/install-paddle.sh"
-source "$(dirname "$0")/install-common.sh"
+RUNTIME_COMMON_ROOT="${MODOFORGE_RUNTIME_COMMON_ROOT:-$(dirname "$0")/../../../runtime-common}"
+RUNTIME_COMMON_ROOT="$(cd "${RUNTIME_COMMON_ROOT}" && pwd)"
+source "${RUNTIME_COMMON_ROOT}/scripts/install.sh"
 installer_main "$@"
