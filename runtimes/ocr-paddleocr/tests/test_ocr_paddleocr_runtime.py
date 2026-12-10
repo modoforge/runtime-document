@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import subprocess
 import sys
 from fractions import Fraction
 from io import StringIO
@@ -282,3 +283,25 @@ def test_unknown_provider_is_an_argument_error(command, tmp_path: Path, capsys, 
 
     assert status == 20
     assert "unknown provider identity" in capsys.readouterr().err
+
+@pytest.mark.parametrize("command", ["recognize-video", "detect-video-text"])
+@pytest.mark.parametrize(("stdin", "reason"), [
+    ("{", "request_invalid"),
+    ("[]", "request_invalid"),
+    ('{"time_base":"0"}', "time_base_invalid"),
+    ('{"time_base":"1","targets":[]}', "targets_invalid"),
+    ('{"time_base":"1","targets":[{"id":"a","pts":1}],"regions":[{}]}', "regions_invalid"),
+    ('{"time_base":"1","targets":[{"id":"a","pts":1}],"force_detection":1}', "force_detection_invalid"),
+])
+def test_video_cli_invalid_request(command, stdin, reason, tmp_path: Path, monkeypatch) -> None:
+    video = tmp_path / "sample.mp4"
+    video.touch()
+    monkeypatch.setenv("MODOFORGE_HOME", str(tmp_path))
+    result = subprocess.run(
+        [sys.executable, "-m", "modoforge_ocr_paddleocr_runtime", command, "--envelope-error",
+         "--provider", "paddleocr", "--device", "cpu", "--input", str(video)],
+        input=stdin, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 20, result.stderr
+    error = json.loads(result.stderr)["error"]
+    assert (error["type"], error["reason"]) == ("invalid_argument", reason)

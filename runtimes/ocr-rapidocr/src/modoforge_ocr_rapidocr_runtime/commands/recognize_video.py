@@ -6,7 +6,6 @@ import argparse
 import json
 import sys
 from collections.abc import Callable
-from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +13,7 @@ from modoforge_ocr_rapidocr_runtime.commands.inference import run_inference
 from modoforge_ocr_rapidocr_runtime.providers import OCR_PROVIDER
 from modoforge_ocr_rapidocr_runtime.runtime import RUNTIME
 from modoforge_runtime_common.errors import InvalidArgumentError
+from modoforge_runtime_protocol.ocr import VideoOCRRequestError, normalize_video_ocr_request
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -48,83 +48,10 @@ def _read_request() -> dict[str, Any]:
         raise InvalidArgumentError(
             f"video OCR request is invalid JSON: {exc}", reason="request_invalid"
         ) from exc
-    if not isinstance(payload, dict):
-        raise InvalidArgumentError(
-            "video OCR request must be an object", reason="request_invalid"
-        )
-    time_base = str(payload.get("time_base") or "")
     try:
-        if Fraction(time_base) <= 0:
-            raise ValueError
-    except (ValueError, ZeroDivisionError) as exc:
-        raise InvalidArgumentError(
-            "video OCR time_base must be a positive fraction",
-            reason="time_base_invalid",
-        ) from exc
-    targets = payload.get("targets")
-    if not isinstance(targets, list) or not targets:
-        raise InvalidArgumentError(
-            "video OCR targets must be a non-empty array", reason="targets_invalid"
-        )
-    normalized_targets: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
-    for target in targets:
-        if not isinstance(target, dict):
-            raise InvalidArgumentError(
-                "video OCR target must be an object", reason="targets_invalid"
-            )
-        target_id = str(target.get("id") or "").strip()
-        pts = target.get("pts")
-        if not target_id or target_id in seen_ids or not isinstance(pts, int):
-            raise InvalidArgumentError(
-                "video OCR targets require unique ids and integer PTS values",
-                reason="targets_invalid",
-            )
-        seen_ids.add(target_id)
-        normalized_targets.append({"id": target_id, "pts": pts})
-    regions = payload.get("regions") or []
-    if not isinstance(regions, list):
-        raise InvalidArgumentError(
-            "video OCR regions must be an array", reason="regions_invalid"
-        )
-    for region in regions:
-        if not _valid_region(region):
-            raise InvalidArgumentError(
-                "video OCR regions must use normalized in-frame rectangles",
-                reason="regions_invalid",
-            )
-    force_detection = payload.get("force_detection", False)
-    if not isinstance(force_detection, bool):
-        raise InvalidArgumentError(
-            "video OCR force_detection must be boolean",
-            reason="force_detection_invalid",
-        )
-    return {
-        "time_base": time_base,
-        "targets": normalized_targets,
-        "regions": regions,
-        "force_detection": force_detection,
-    }
-
-
-def _valid_region(value: Any) -> bool:
-    if not isinstance(value, dict):
-        return False
-    try:
-        x = float(value["x"])
-        y = float(value["y"])
-        width = float(value["width"])
-        height = float(value["height"])
-    except (KeyError, TypeError, ValueError):
-        return False
-    return (
-        0.0 <= x < 1.0
-        and 0.0 <= y < 1.0
-        and width > 0.0
-        and height > 0.0
-        and x + width <= 1.0
-        and y + height <= 1.0
-    )
+        return normalize_video_ocr_request(payload)
+    except VideoOCRRequestError as exc:
+        raise InvalidArgumentError(str(exc), reason=exc.reason) from exc
 
 
 __all__ = ["add_arguments", "run"]
