@@ -8,7 +8,11 @@ from pathlib import Path
 COPIES = (
     (
         ("document-paddleocr-structure", "document-paddleocr-vl", "ocr-paddleocr"),
-        ("scripts/paddle_wheel.py", "scripts/install-paddle.sh", "scripts/image-install-hook.sh"),
+        (
+            "scripts/install/deps/paddle_wheel.py",
+            "scripts/install/deps/check_paddle_origin.py",
+            "scripts/install/deps/deps.sh",
+        ),
     ),
     (
         ("ocr-paddleocr", "ocr-rapidocr"),

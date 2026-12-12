@@ -20,7 +20,7 @@ torch = ["mineru[torch]>=4.3,<4.4"]
 # Each vLLM release pins its own torch and CUDA build; 0.30 is the one the installer selects.
 vllm = [
     "mineru[full]>=4.3,<4.4",
-    "vllm>=0.30,<0.31; sys_platform == 'linux'",
+    "vllm==0.30.0; sys_platform == 'linux'",
 ]
 
 [project.scripts]
@@ -28,3 +28,38 @@ modoforge-document-mineru-runtime = "modoforge_document_mineru_runtime.cli:main"
 
 [tool.uv.sources]
 modoforge-runtime-common = { path = "../../runtime-common" }
+
+[tool.modoforge.runtime]
+schema-version = 1
+display-name = "MinerU"
+core-dependencies = ["mineru", "docvortex", "mineru-llama-cpp", "onnxruntime", "torch", "vllm"]
+default-python = "3.12"
+profiles = ["cpu", "apple-silicon", "cuda"]
+
+[tool.modoforge.runtime.models]
+download-dirs = ["./models"]
+
+[tool.modoforge.runtime.platforms]
+apple-silicon = ["darwin/arm64"]
+
+[tool.modoforge.runtime.cuda]
+profiles = ["cuda"]
+tags = ["cu129", "cu130"]
+default-tag = "cu129"
+
+[tool.modoforge.runtime.extras]
+cuda = ["vllm"]
+
+[tool.modoforge.runtime.pytorch]
+cuda = ["torch==2.13.0", "torchvision==0.28.0", "torchaudio==2.11.0"]
+
+[[tool.modoforge.runtime.images]]
+profile = "cpu"
+platforms = ["linux/amd64"]
+base = "docker.io/library/python:3.12-slim-bookworm"
+
+[[tool.modoforge.runtime.images]]
+profile = "cuda"
+cuda-tag = "cu130"
+platforms = ["linux/amd64"]
+base = "ghcr.io/modoforge/runtime-base:vllm-openai-v0.30.0"

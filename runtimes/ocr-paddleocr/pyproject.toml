@@ -25,3 +25,26 @@ modoforge-ocr-paddleocr-runtime = "modoforge_ocr_paddleocr_runtime.cli:main"
 
 [tool.uv.sources]
 modoforge-runtime-common = { path = "../../runtime-common" }
+
+[tool.modoforge.runtime]
+schema-version = 1
+display-name = "PaddleOCR"
+core-dependencies = ["paddlepaddle", "paddlepaddle-gpu", "paddleocr", "paddlex", "av"]
+default-python = "3.12"
+profiles = ["cpu", "cuda"]
+
+[tool.modoforge.runtime.models]
+download-dirs = ["./_cache/paddlex"]
+
+[tool.modoforge.runtime.cuda]
+profiles = ["cuda"]
+tags = ["cu126", "cu129", "cu130"]
+default-tag = "cu129"
+
+[tool.modoforge.runtime.apt]
+runtime = ["libgl1", "libglib2.0-0", "libgomp1"]
+
+[[tool.modoforge.runtime.images]]
+profile = "cpu"
+platforms = ["linux/amd64", "linux/arm64"]
+base = "docker.io/library/python:3.12-slim-bookworm"

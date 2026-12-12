@@ -4,11 +4,10 @@ import importlib
 import json
 import subprocess
 import sys
-from enum import Enum
 from fractions import Fraction
 from io import StringIO
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import pytest
 import numpy as np
@@ -43,11 +42,32 @@ def test_runtime_declaration_and_cli_parameters() -> None:
     assert runtime.provider_metadata("ocr", "rapidocr")["features"]["language_hints"] == "multiple"
 
 
-def test_install_script_exposes_video_command_launchers() -> None:
-    install_script = (Path(__file__).resolve().parents[1] / "scripts" / "install.sh").read_text(encoding="utf-8")
+@pytest.mark.parametrize("available", [True, False])
+def test_doctor_checks_pyav_without_external_tools(monkeypatch, capsys, available) -> None:
+    cli = importlib.import_module("modoforge_ocr_rapidocr_runtime.cli")
+    monkeypatch.setattr(cli.doctor, "OCR_PROVIDER", SimpleNamespace(health_check=lambda: (True, "ready")))
+    monkeypatch.setitem(sys.modules, "av", SimpleNamespace(__version__="16.1.0") if available else None)
 
-    assert "detect-video-text detect-video-text" in install_script
-    assert "recognize-video recognize-video" in install_script
+    assert cli.main(["doctor", "--environment-only"]) == (0 if available else 1)
+    output = capsys.readouterr().out
+    assert ("PyAV: OK (av=16.1.0)" if available else "PyAV: MISSING") in output
+    assert "provider rapidocr: OK" in output
+    assert "ffmpeg" not in output and "ffprobe" not in output
+
+
+def test_install_script_exposes_video_command_launchers() -> None:
+    install_script = (Path(__file__).resolve().parents[1] / "scripts" / "install" / "install.sh").read_text(encoding="utf-8")
+    assert "scripts/install/local/engine.sh" in install_script
+    cli_mod = importlib.import_module("modoforge_ocr_rapidocr_runtime.cli")
+    parser = cli_mod.build_cli().parser if hasattr(cli_mod, "build_cli") else cli_mod.build_parser()
+    subcommands = {
+        name
+        for action in parser._actions
+        if hasattr(action, "choices") and isinstance(action.choices, dict)
+        for name in action.choices
+    }
+    assert "detect-video-text" in subcommands
+    assert "recognize-video" in subcommands
 
 
 def test_rapidocr_runtime_selects_model_from_languages() -> None:

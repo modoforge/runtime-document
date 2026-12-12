@@ -458,7 +458,7 @@ def test_host_check_names_missing_cpu_features() -> None:
 def test_cuda_build_check_requires_matching_torch_and_vllm_wheels(
     tag: str, torch_label: str, vllm_version: str, accepted: bool
 ) -> None:
-    build_problems = runpy.run_path(str(ROOT / "scripts" / "cuda_build.py"))["build_problems"]
+    build_problems = runpy.run_path(str(ROOT / "scripts/install/deps/cuda_build.py"))["build_problems"]
     versions = {
         "torch": f"2.13.0{torch_label}",
         "torchvision": "0.28.0+" + tag,

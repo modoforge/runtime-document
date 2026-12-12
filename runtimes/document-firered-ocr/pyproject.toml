@@ -23,3 +23,27 @@ modoforge-document-firered-ocr-runtime = "modoforge_document_firered_ocr_runtime
 
 [tool.uv.sources]
 modoforge-runtime-common = { path = "../../runtime-common" }
+
+[tool.modoforge.runtime]
+schema-version = 1
+display-name = "FireRed-OCR"
+core-dependencies = ["torch", "transformers", "qwen-vl-utils"]
+default-python = "3.12"
+profiles = ["cuda"]
+
+[tool.modoforge.runtime.models]
+download-dirs = ["./FireRed-OCR-2B", "./_cache/huggingface"]
+
+[tool.modoforge.runtime.cuda]
+profiles = ["cuda"]
+tags = ["cu128"]
+default-tag = "cu128"
+
+[tool.modoforge.runtime.pytorch]
+default = ["torch==2.8.0", "torchvision==0.23.0"]
+
+[[tool.modoforge.runtime.images]]
+profile = "cuda"
+cuda-tag = "cu128"
+platforms = ["linux/amd64"]
+base = "ghcr.io/modoforge/runtime-base:torch2.8.0-py3.10-cu128"

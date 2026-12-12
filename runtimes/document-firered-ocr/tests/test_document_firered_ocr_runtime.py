@@ -257,11 +257,13 @@ def test_only_analysis_validates_the_device(tmp_path: Path, capsys, monkeypatch)
 
 def test_installer_uses_current_cuda_torch_stack() -> None:
     installer = (
-        ROOT / "scripts" / "install.sh"
+        ROOT / "scripts" / "install" / "install.sh"
     ).read_text(encoding="utf-8")
 
-    assert 'RUNTIME_CUDA_TAGS=(cu128)' in installer
-    assert '"torch==2.8.0" "torchvision==0.23.0"' in installer
+    config = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'tags = ["cu128"]' in config
+    assert 'default = ["torch==2.8.0", "torchvision==0.23.0"]' in config
+    assert "scripts/install/local/engine.sh" in installer
 
 
 def test_unknown_provider_is_an_argument_error(tmp_path: Path, capsys, monkeypatch) -> None:

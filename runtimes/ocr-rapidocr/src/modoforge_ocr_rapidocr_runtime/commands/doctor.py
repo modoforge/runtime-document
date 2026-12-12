@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import argparse
 
-from modoforge_runtime_common.media_tools import find_media_tool
-
 from modoforge_ocr_rapidocr_runtime.providers import OCR_PROVIDER
 from modoforge_ocr_rapidocr_runtime.runtime import RUNTIME
 
 
-def check_runtime(_args: argparse.Namespace) -> None:
+def check_runtime(_args: argparse.Namespace) -> int | None:
     print(f"models root: {RUNTIME.models_root}")
-    for name in ("ffmpeg", "ffprobe"):
-        print(f"{name}: {find_media_tool(name) or 'NOT FOUND on PATH'}")
+    try:
+        import av
+    except (ImportError, OSError) as exc:
+        print(f"PyAV: MISSING ({type(exc).__name__}: {exc})")
+        return 1
+    print(f"PyAV: OK (av={av.__version__})")
+    return None
 
 
 def check_provider(_args: argparse.Namespace) -> int | None:

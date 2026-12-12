@@ -16,8 +16,39 @@ dependencies = [
     "pymupdf>=1.26,<3",
 ]
 
+[project.optional-dependencies]
+hpd = ["vllm @ https://paddle-model-ecology.bj.bcebos.com/paddlex/PaddleX3.0/deploy/hpd_parsing/vllm-0.17.1+hpdparsing-cp38-abi3-manylinux_2_31_x86_64.whl"]
+
 [project.scripts]
 modoforge-document-paddleocr-hpd-runtime = "modoforge_document_paddleocr_hpd_runtime.cli:main"
 
 [tool.uv.sources]
 modoforge-runtime-common = { path = "../../runtime-common" }
+
+[tool.modoforge.runtime]
+schema-version = 1
+display-name = "HPD-Parsing"
+core-dependencies = ["vllm", "torch", "transformers"]
+default-python = "3.12"
+profiles = ["cuda"]
+
+[tool.modoforge.runtime.models]
+download-dirs = ["./HPD-Parsing", "./_cache/huggingface"]
+
+[tool.modoforge.runtime.platforms]
+cuda = ["linux/amd64"]
+
+[tool.modoforge.runtime.cuda]
+profiles = ["cuda"]
+tags = ["cu128"]
+default-tag = "cu128"
+
+[tool.modoforge.runtime.extras]
+cuda = ["hpd"]
+
+[[tool.modoforge.runtime.images]]
+profile = "cuda"
+cuda-tag = "cu128"
+platforms = ["linux/amd64"]
+base = "ghcr.io/modoforge/runtime-base:hpd-parsing-vllm-latest-nvidia-gpu"
+extras = []

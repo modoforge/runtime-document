@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import sys
+import tomllib
 import types
 from pathlib import Path
 
@@ -237,12 +238,17 @@ def test_only_analysis_validates_the_device(tmp_path: Path, capsys, monkeypatch)
 
 def test_installer_uses_official_custom_vllm_build() -> None:
     installer = (
-        ROOT / "scripts" / "install.sh"
+        ROOT / "scripts" / "install" / "install.sh"
     ).read_text(encoding="utf-8")
 
-    assert "vllm-0.17.1+hpdparsing-cp38-abi3-manylinux_2_31_x86_64.whl" in installer
-    assert 'RUNTIME_CUDA_TAGS=(cu128)' in installer
-    assert 'installer_error "HPD-Parsing requires Linux x86-64' in installer
+    assert "scripts/install/local/engine.sh" in installer
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    runtime = config["tool"]["modoforge"]["runtime"]
+    assert runtime["cuda"]["tags"] == ["cu128"]
+    assert runtime["platforms"]["cuda"] == ["linux/amd64"]
+    assert runtime["extras"]["cuda"] == ["hpd"]
+    wheel, = config["project"]["optional-dependencies"]["hpd"]
+    assert wheel.endswith("/vllm-0.17.1+hpdparsing-cp38-abi3-manylinux_2_31_x86_64.whl")
     assert "installer_log_error" not in installer
 
 

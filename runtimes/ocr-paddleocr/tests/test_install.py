@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 wheel_url = runpy.run_path(
-    str(Path(__file__).resolve().parents[1] / "scripts" / "paddle_wheel.py")
+    str(Path(__file__).resolve().parents[1] / "scripts/install/deps/paddle_wheel.py")
 )["wheel_url"]
 
 
