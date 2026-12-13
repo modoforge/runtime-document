@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install pytest numpy pillow av pymupdf langcodes language-data huggingface-hub
+      - run: python -m pip install pytest numpy pillow av filelock langcodes language-data huggingface-hub
       - uses: ./runtime-common/.github/actions/verify-runtime-install
         with:
           runtime: ${{ matrix.runtime }}
@@ -41,4 +41,4 @@ jobs:
         working-directory: runtimes/${{ matrix.runtime }}
         env:
           MODOFORGE_HOME: ${{ runner.temp }}/modoforge
-        run: python -I -m pytest -q -c pyproject.toml tests
+        run: python -I -m pytest -q tests

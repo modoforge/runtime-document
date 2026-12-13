@@ -1,3 +1,5 @@
+"""Contract tests for the standalone PaddleOCR-VL document runtime."""
+
 from __future__ import annotations
 
 import sys
@@ -6,9 +8,7 @@ from pathlib import Path
 
 import pytest
 
-
-from modoforge_document_paddleocr_vl_runtime import model_assets
-from modoforge_document_paddleocr_vl_runtime.cli import build_cli
+from modoforge_document_paddleocr_vl_runtime import cli, model_assets
 from modoforge_document_paddleocr_vl_runtime.manifest import PROVIDERS, model_scan_rules
 from modoforge_document_paddleocr_vl_runtime.model_selection import (
     InvalidArgumentError,
@@ -21,6 +21,27 @@ from modoforge_document_paddleocr_vl_runtime.providers.paddleocr_vl import (
 from modoforge_document_paddleocr_vl_runtime.runtime import RUNTIME
 from modoforge_runtime_common.errors import ProviderExecutionError
 from modoforge_runtime_common.runtime_cli import RuntimeCLI
+
+
+def _install_module_tree(monkeypatch, path: str, **attrs: object) -> types.ModuleType:
+    parts = path.split(".")
+    parent: types.ModuleType | None = None
+    for index in range(len(parts)):
+        name = ".".join(parts[: index + 1])
+        is_leaf = index == len(parts) - 1
+        existing = sys.modules.get(name)
+        if not is_leaf and isinstance(existing, types.ModuleType) and getattr(existing, "_test_stub", False):
+            module = existing
+        else:
+            module = types.ModuleType(name)
+            setattr(module, "_test_stub", True)
+            monkeypatch.setitem(sys.modules, name, module)
+        if parent is not None:
+            setattr(parent, parts[index], module)
+        parent = module
+    assert parent is not None
+    vars(parent).update(attrs)
+    return parent
 
 
 class _FakeResult:
@@ -60,8 +81,9 @@ def _populate(directory: Path, name: str) -> None:
 
 
 def test_runtime_uses_official_full_pipeline_and_public_wire_contract(
-    monkeypatch, tmp_path: Path
+    monkeypatch, tmp_path: Path,
 ) -> None:
+    monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(tmp_path))
     source = tmp_path / "sample.pdf"
     source.write_bytes(b"%PDF")
     page_results = [
@@ -104,15 +126,10 @@ def test_runtime_uses_official_full_pipeline_and_public_wire_contract(
             "# Page two",
         ),
     ]
-    restructured = _FakeResult(
-        "document",
-        0,
-        [],
-        "# Document\n\nMerged table across pages",
-    )
+    restructured = _FakeResult("document", 0, [], "# Document\n\nMerged table across pages")
 
     class FakePipeline:
-        instances: list["FakePipeline"] = []
+        instances: list[FakePipeline] = []
 
         def __init__(self, **kwargs) -> None:
             self.kwargs = kwargs
@@ -129,8 +146,7 @@ def test_runtime_uses_official_full_pipeline_and_public_wire_contract(
             return [restructured]
 
     prepared: list[Path] = []
-    monkeypatch.setitem(sys.modules, "paddleocr", types.SimpleNamespace(PaddleOCRVL=FakePipeline))
-    monkeypatch.setattr(paddleocr_vl, "RUNTIME", types.SimpleNamespace(models_root=tmp_path))
+    _install_module_tree(monkeypatch, "paddleocr", PaddleOCRVL=FakePipeline)
     monkeypatch.setattr(paddleocr_vl, "ensure_components", prepared.append)
     payload = PaddleOCRVLRuntimeProvider().analyze(
         input_path=source,
@@ -141,7 +157,7 @@ def test_runtime_uses_official_full_pipeline_and_public_wire_contract(
     )
 
     pipeline = FakePipeline.instances[0]
-    assert prepared == [tmp_path]
+    assert prepared == [RUNTIME.models_root]
     assert pipeline.kwargs == {
         "pipeline_version": "v1.8",
         "device": "cpu",
@@ -161,24 +177,19 @@ def test_runtime_uses_official_full_pipeline_and_public_wire_contract(
     assert payload["provider"] == "paddleocr-vl"
     assert payload["markdown"] == "# Document\n\nMerged table across pages"
     assert payload["pages"][0]["blocks"][0]["html"] is None
-    assert payload["pages"][0]["blocks"][1]["html"].startswith("<table>")
+    assert payload["pages"][0]["blocks"][1]["html"] == "<table><tr><td>A</td></tr></table>"
     assert payload["pages"][0]["blocks"][1]["table_cells"] == []
     assert payload["pages"][1]["blocks"][0]["latex"] == "x^2 + y^2"
     assert {artifact["kind"] for artifact in payload["artifacts"]} == {"html", "json", "md"}
 
-    assert payload["provider"] == "paddleocr-vl"
-    assert payload["pages"][0]["blocks"][1]["html"] is not None
-    assert payload["pages"][0]["blocks"][1]["table_cells"] == []
-    assert payload["pages"][1]["blocks"][0]["latex"] == "x^2 + y^2"
-
 
 def test_runtime_cli_and_manifest_are_canonical() -> None:
-    cli = build_cli()
-    assert isinstance(cli, RuntimeCLI)
+    runtime_cli = cli.build_cli()
+    assert isinstance(runtime_cli, RuntimeCLI)
     assert RUNTIME.name == "document-paddleocr-vl"
     assert PROVIDERS[0]["kind"] == "document-analysis"
     assert PROVIDERS[0]["provider"] == "paddleocr-vl"
-    args = cli.parser.parse_args([
+    args = runtime_cli.parser.parse_args([
         "analyze", "--provider", "paddleocr-vl", "--input", "/tmp/source.pdf",
         "--output-dir", "/tmp/output", "--languages", "zh", "--languages", "en",
         "--caps", "tables=true,formulas=true",
@@ -190,7 +201,7 @@ def test_runtime_cli_and_manifest_are_canonical() -> None:
     assert resolve_model("PaddleOCR-VL-1.8", ()) == "PaddleOCR-VL-1.8"
     with pytest.raises(InvalidArgumentError, match="does not accept language hints"):
         resolve_model(None, args.languages)
-    help_text = cli.parser.format_help()
+    help_text = runtime_cli.parser.format_help()
     for command in ("analyze", "doctor", "manifest", "providers", "models"):
         assert command in help_text
 
@@ -212,9 +223,11 @@ def test_model_scan_requires_every_complete_component(tmp_path: Path) -> None:
 
 
 def test_model_pull_replaces_partial_components_without_loading_the_pipeline(
-    monkeypatch, tmp_path: Path
+    monkeypatch, tmp_path: Path,
 ) -> None:
-    directory = model_assets.models_directory(tmp_path)
+    monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(tmp_path))
+    models_root = RUNTIME.models_root
+    directory = model_assets.models_directory(models_root)
     (directory / "PaddleOCR-VL-1.8").mkdir(parents=True)
     (directory / "PaddleOCR-VL-1.8" / "model.safetensors").write_bytes(b"partial")
     _populate(directory, "PP-DocLayoutV4")
@@ -230,41 +243,37 @@ def test_model_pull_replaces_partial_components_without_loading_the_pipeline(
 
     def download_official_bundle() -> None:
         downloads.append("bundle")
-        bundle = model_assets.postprocess_bundle(tmp_path)
+        bundle = model_assets.postprocess_bundle(models_root)
         bundle.mkdir(parents=True)
         (bundle / "bundle.json").write_text("{}", encoding="utf-8")
 
-    monkeypatch.setitem(
-        sys.modules,
+    _install_module_tree(
+        monkeypatch,
         "paddlex.inference.utils.official_models",
-        types.SimpleNamespace(official_models=types.SimpleNamespace(get_model_path=get_model_path)),
+        official_models=types.SimpleNamespace(get_model_path=get_model_path),
     )
-    monkeypatch.setitem(
-        sys.modules,
+    _install_module_tree(
+        monkeypatch,
         "paddlex.inference.pipelines.paddleocr_vl.doc_postprocess.models",
-        types.SimpleNamespace(
-            ModelBundleError=RuntimeError, download_official_bundle=download_official_bundle
-        ),
+        ModelBundleError=RuntimeError,
+        download_official_bundle=download_official_bundle,
     )
-    monkeypatch.setattr(paddleocr_vl, "RUNTIME", types.SimpleNamespace(models_root=tmp_path))
     provider = PaddleOCRVLRuntimeProvider()
 
     with pytest.raises(ProviderExecutionError) as failure:
         provider.download_model(model="PaddleOCR-VL-1.8")
     assert failure.value.reason == "paddleocr_vl_model_incomplete"
-    assert model_assets.installed_model(tmp_path) is None
+    assert model_assets.installed_model(models_root) is None
 
     complete = True
     provider.download_model(model="PaddleOCR-VL-1.8")
     provider.download_model(model="PaddleOCR-VL-1.8")
     assert downloads == ["PaddleOCR-VL-1.8-0.9B", "PaddleOCR-VL-1.8-0.9B", "bundle"]
-    assert model_assets.installed_model(tmp_path) == directory / "PaddleOCR-VL-1.8"
+    assert model_assets.installed_model(models_root) == directory / "PaddleOCR-VL-1.8"
 
 
 def test_unknown_provider_is_an_argument_error(tmp_path: Path, capsys, monkeypatch) -> None:
-    cli = sys.modules[build_cli.__module__]
     monkeypatch.setattr(cli.platform, "machine", lambda: "x86_64")
-    monkeypatch.setattr(cli, "configure_runtime_environment", lambda: None)
     monkeypatch.setattr(cli, "resolve_device", lambda device: device)
     status = cli.main([
         "analyze", "--provider", "other", "--input", str(tmp_path / "missing.pdf"),

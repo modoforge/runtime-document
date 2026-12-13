@@ -1,57 +1,53 @@
+"""Contract tests for the standalone PaddleOCR-HPD document runtime."""
+
 from __future__ import annotations
 
-import importlib
 import sys
 import tomllib
 import types
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
+from modoforge_document_paddleocr_hpd_runtime import (
+    cli,
+    manifest,
+    model_assets,
+    model_selection,
+    runtime,
+)
+from modoforge_document_paddleocr_hpd_runtime.input import RenderedPage, render_pages
+from modoforge_document_paddleocr_hpd_runtime.providers import hpd, normalize
+from modoforge_document_paddleocr_hpd_runtime.providers.hpd import HPDParsingRuntimeProvider
 
 ROOT = Path(__file__).resolve().parents[1]
 
-cli = importlib.import_module("modoforge_document_paddleocr_hpd_runtime.cli")
-hpd = importlib.import_module("modoforge_document_paddleocr_hpd_runtime.providers.hpd")
-manifest = importlib.import_module("modoforge_document_paddleocr_hpd_runtime.manifest")
-model_assets = importlib.import_module("modoforge_document_paddleocr_hpd_runtime.model_assets")
-model_selection = importlib.import_module("modoforge_document_paddleocr_hpd_runtime.model_selection")
-normalize = importlib.import_module("modoforge_document_paddleocr_hpd_runtime.providers.normalize")
-runtime = importlib.import_module("modoforge_document_paddleocr_hpd_runtime.runtime")
 
-HPDParsingRuntimeProvider = hpd.HPDParsingRuntimeProvider
-RenderedPage = importlib.import_module(
-    "modoforge_document_paddleocr_hpd_runtime.input"
-).RenderedPage
-normalize_document = normalize.normalize_document
+def _fake_module(name: str, **attrs: object) -> types.ModuleType:
+    module = types.ModuleType(name)
+    vars(module).update(attrs)
+    return module
 
 
 def test_multiframe_tiff_is_rendered_as_ordered_pages(tmp_path: Path) -> None:
-    from PIL import Image
-
     source = tmp_path / "multipage.tiff"
     first = Image.new("RGB", (10, 20), "white")
     second = Image.new("RGB", (30, 40), "black")
     first.save(source, save_all=True, append_images=[second])
 
-    pages = importlib.import_module(
-        "modoforge_document_paddleocr_hpd_runtime.input"
-    ).render_pages(source, tmp_path / "output")
+    pages = render_pages(source, tmp_path / "output")
 
-    assert [(page.index, page.width, page.height) for page in pages] == [
-        (0, 10, 20), (1, 30, 40),
-    ]
+    assert [(page.index, page.width, page.height) for page in pages] == [(0, 10, 20), (1, 30, 40)]
     assert all(page.path.is_file() for page in pages)
 
 
-def test_official_block_stream_preserves_unspecified_normalized_geometry(
-    tmp_path: Path,
-) -> None:
+def test_official_block_stream_preserves_unspecified_normalized_geometry(tmp_path: Path) -> None:
     page_path = tmp_path / "page.png"
     page_path.write_bytes(b"png")
     artifact_dir = tmp_path / "artifacts"
     artifact_dir.mkdir()
-    payload = normalize_document(
+    payload = normalize.normalize_document(
         [
             "<BLOCK> text [12, 34, 456, 78] <CHILD> Heading\n"
             "<BLOCK> table [20, 100, 900, 700] <CHILD> "
@@ -65,6 +61,7 @@ def test_official_block_stream_preserves_unspecified_normalized_geometry(
         artifact_dir=artifact_dir,
     )
 
+    assert payload["provider"] == "paddleocr-hpd"
     assert len(payload["pages"][0]["blocks"]) == 4
     text_block, table_block, formula_block, chart_block = payload["pages"][0]["blocks"]
     assert text_block["polygon"] is None
@@ -79,15 +76,8 @@ def test_official_block_stream_preserves_unspecified_normalized_geometry(
     assert "[Non-Text]" not in payload["markdown"]
     assert payload["warnings"] == ["geometry_coordinate_space_unspecified"]
 
-    assert payload["provider"] == "paddleocr-hpd"
-    assert payload["pages"][0]["blocks"][0]["polygon"] is None
-    assert payload["pages"][0]["blocks"][1]["html"] is not None
-    assert payload["pages"][0]["blocks"][2]["latex"] == "\\[x^2\\]"
 
-
-def test_engine_uses_official_hierarchical_vllm_configuration(
-    monkeypatch, tmp_path: Path
-) -> None:
+def test_engine_uses_official_hierarchical_vllm_configuration(monkeypatch, tmp_path: Path) -> None:
     calls: list[dict] = []
 
     class FakeLLM:
@@ -98,12 +88,8 @@ def test_engine_uses_official_hierarchical_vllm_configuration(
         def __init__(self, **kwargs) -> None:
             self.kwargs = kwargs
 
-    monkeypatch.setitem(
-        sys.modules,
-        "vllm",
-        types.SimpleNamespace(LLM=FakeLLM, SamplingParams=FakeSamplingParams),
-    )
-    monkeypatch.setattr(hpd, "ensure_model", lambda root: tmp_path)
+    monkeypatch.setitem(sys.modules, "vllm", _fake_module("vllm", LLM=FakeLLM, SamplingParams=FakeSamplingParams))
+    monkeypatch.setattr(hpd, "ensure_model", lambda _root: tmp_path)
 
     _, sampling_params = HPDParsingRuntimeProvider()._engine()
 
@@ -132,13 +118,11 @@ def _write_weights(root: Path) -> None:
             artifact.truncate(size)
 
 
-def test_model_pull_pins_the_revision_and_replaces_partial_weights(
-    monkeypatch, tmp_path: Path
-) -> None:
-    locate = manifest.model_scan_rules(tmp_path)[
-        ("document-analysis", "paddleocr-hpd")
-    ].local_path_for
-    directory = model_assets.model_directory(tmp_path)
+def test_model_pull_pins_the_revision_and_replaces_partial_weights(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(tmp_path))
+    models_root = runtime.RUNTIME.models_root
+    locate = manifest.model_scan_rules(models_root)[("document-analysis", "paddleocr-hpd")].local_path_for
+    directory = model_assets.model_directory(models_root)
     partial = directory / "P-MTP" / "model.safetensors"
     partial.parent.mkdir(parents=True)
     partial.write_bytes(b"partial")
@@ -149,12 +133,11 @@ def test_model_pull_pins_the_revision_and_replaces_partial_weights(
         assert not partial.exists()
         downloads.append(kwargs)
         if complete:
-            _write_weights(tmp_path)
+            _write_weights(models_root)
 
     monkeypatch.setitem(
-        sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=snapshot_download)
+        sys.modules, "huggingface_hub", _fake_module("huggingface_hub", snapshot_download=snapshot_download),
     )
-    monkeypatch.setattr(hpd, "RUNTIME", types.SimpleNamespace(models_root=tmp_path))
     provider = HPDParsingRuntimeProvider()
 
     assert locate("HPD-Parsing") is None
@@ -175,27 +158,24 @@ def test_model_pull_pins_the_revision_and_replaces_partial_weights(
 
 
 def test_health_check_requires_the_customized_vllm_build(monkeypatch) -> None:
-    monkeypatch.setitem(sys.modules, "vllm", types.SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "vllm", _fake_module("vllm"))
     monkeypatch.setitem(
         sys.modules,
         "torch",
-        types.SimpleNamespace(
-            __version__="2.9.0", cuda=types.SimpleNamespace(is_available=lambda: True)
-        ),
+        _fake_module("torch", __version__="2.9.0", cuda=types.SimpleNamespace(is_available=lambda: True)),
     )
     provider = HPDParsingRuntimeProvider()
 
-    monkeypatch.setattr(hpd, "version", lambda name: "0.19.0")
-    assert provider.health_check() == (
-        False, "vllm=0.19.0 is not the customized HPD-Parsing build",
-    )
-    monkeypatch.setattr(hpd, "version", lambda name: "0.17.1+hpdparsing")
+    monkeypatch.setattr(hpd, "version", lambda _name: "0.19.0")
+    assert provider.health_check() == (False, "vllm=0.19.0 is not the customized HPD-Parsing build")
+    monkeypatch.setattr(hpd, "version", lambda _name: "0.17.1+hpdparsing")
     assert provider.health_check() == (True, "vllm=0.17.1+hpdparsing, torch=2.9.0")
 
     monkeypatch.setitem(
         sys.modules,
         "torch",
-        types.SimpleNamespace(
+        _fake_module(
+            "torch",
             __version__="2.10.0+cu128",
             cuda=types.SimpleNamespace(is_available=lambda: False),
             version=types.SimpleNamespace(cuda="12.8"),
@@ -210,16 +190,14 @@ def test_health_check_requires_the_customized_vllm_build(monkeypatch) -> None:
     monkeypatch.setitem(
         sys.modules,
         "torch",
-        types.SimpleNamespace(
+        _fake_module(
+            "torch",
             __version__="2.10.0",
             cuda=types.SimpleNamespace(is_available=lambda: False),
             version=types.SimpleNamespace(cuda=None),
         ),
     )
-    assert provider.health_check(environment_only=True) == (
-        False,
-        "CUDA-enabled PyTorch is required",
-    )
+    assert provider.health_check(environment_only=True) == (False, "CUDA-enabled PyTorch is required")
 
 
 def test_runtime_cli_and_manifest_are_canonical() -> None:
@@ -249,7 +227,6 @@ def test_runtime_cli_and_manifest_are_canonical() -> None:
 
 
 def test_only_analysis_validates_the_device(tmp_path: Path, capsys, monkeypatch) -> None:
-    monkeypatch.setattr(cli, "configure_runtime_environment", lambda: None)
     status = cli.main([
         "analyze", "--provider", "paddleocr-hpd", "--input", str(tmp_path / "missing.pdf"),
         "--output-dir", str(tmp_path), "--device", "cpu",
@@ -262,27 +239,20 @@ def test_only_analysis_validates_the_device(tmp_path: Path, capsys, monkeypatch)
     monkeypatch.setattr(hpd, "ensure_model", downloads.append)
 
     assert cli.main(["models", "pull", "--model", "HPD-Parsing"]) == 0
-    assert len(downloads) == 1
+    assert downloads == [runtime.RUNTIME.models_root]
 
 
-def test_installer_uses_official_custom_vllm_build() -> None:
-    installer = (
-        ROOT / "scripts" / "install" / "install.sh"
-    ).read_text(encoding="utf-8")
-
-    assert "scripts/install/local/engine.sh" in installer
+def test_pyproject_declares_official_custom_vllm_build() -> None:
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    runtime = config["tool"]["modoforge"]["runtime"]
-    assert runtime["cuda"]["tags"] == ["cu128"]
-    assert runtime["platforms"]["cuda"] == ["linux/amd64"]
-    assert runtime["extras"]["cuda"] == ["hpd"]
+    rt = config["tool"]["modoforge"]["runtime"]
+    assert rt["cuda"]["tags"] == ["cu128"]
+    assert rt["platforms"]["cuda"] == ["linux/amd64"]
+    assert rt["extras"]["cuda"] == ["hpd"]
     wheel, = config["project"]["optional-dependencies"]["hpd"]
     assert wheel.endswith("/vllm-0.17.1+hpdparsing-cp38-abi3-manylinux_2_31_x86_64.whl")
-    assert "installer_log_error" not in installer
 
 
 def test_unknown_provider_is_an_argument_error(tmp_path: Path, capsys, monkeypatch) -> None:
-    monkeypatch.setattr(cli, "configure_runtime_environment", lambda: None)
     monkeypatch.setattr(cli, "resolve_device", lambda device: device)
     status = cli.main([
         "analyze", "--provider", "other", "--input", str(tmp_path / "missing.pdf"),

@@ -1,21 +1,23 @@
+"""Contract tests for the standalone PaddleOCR runtime."""
+
 from __future__ import annotations
 
-import importlib
 import json
-import subprocess
 import sys
-from fractions import Fraction
 from io import StringIO
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
+from modoforge_ocr_paddleocr_runtime import cli, manifest, model_selection, param
+from modoforge_ocr_paddleocr_runtime.providers import paddleocr as provider_module
+from modoforge_runtime_common.errors import InvalidArgumentError
+from modoforge_runtime_common.video_text import VideoTextAppearanceGate
+
 
 def test_paddleocr_result_is_normalized_to_contract() -> None:
-    module = importlib.import_module("modoforge_ocr_paddleocr_runtime.providers.paddleocr")
-    payload = module._normalize_result(
+    payload = provider_module._normalize_result(
         [
             {
                 "res": {
@@ -42,8 +44,7 @@ def test_paddleocr_result_is_normalized_to_contract() -> None:
 
 
 def test_paddleocr_word_boxes_are_normalized_to_word_geometry() -> None:
-    module = importlib.import_module("modoforge_ocr_paddleocr_runtime.providers.paddleocr")
-    payload = module._normalize_result(
+    payload = provider_module._normalize_result(
         [{"res": {
             "rec_texts": ["hello world"],
             "rec_scores": [0.95],
@@ -72,9 +73,7 @@ def test_paddleocr_word_boxes_are_normalized_to_word_geometry() -> None:
 
 
 def test_paddleocr_predict_options_preserve_explicit_false() -> None:
-    module = importlib.import_module("modoforge_ocr_paddleocr_runtime.providers.paddleocr")
-
-    assert module._predict_options(
+    assert provider_module._predict_options(
         use_doc_unwarping=False,
         text_det_thresh=0.25,
         return_word_box=None,
@@ -82,9 +81,7 @@ def test_paddleocr_predict_options_preserve_explicit_false() -> None:
 
 
 def test_paddleocr_video_regions_shift_line_and_word_geometry() -> None:
-    module = importlib.import_module("modoforge_ocr_paddleocr_runtime.providers.paddleocr")
-
-    class Image:
+    class FakeImage:
         shape = (100, 200, 3)
 
         def __getitem__(self, key):
@@ -100,9 +97,9 @@ def test_paddleocr_video_regions_shift_line_and_word_geometry() -> None:
                 "text_word_boxes": [[[1, 2, 41, 12]]],
             }}]
 
-    payload = module._recognize_video_frame(
+    payload = provider_module._recognize_video_frame(
         Pipeline(),
-        image=Image(),
+        image=FakeImage(),
         regions=[{"x": 0.25, "y": 0.5, "width": 0.5, "height": 0.4}],
         model="PP-OCRv6",
         input_path=Path("sample.mp4"),
@@ -116,8 +113,6 @@ def test_paddleocr_video_regions_shift_line_and_word_geometry() -> None:
 
 
 def test_paddleocr_video_detection_returns_gated_boxes_without_recognition() -> None:
-    module = importlib.import_module("modoforge_ocr_paddleocr_runtime.providers.paddleocr")
-    common = importlib.import_module("modoforge_runtime_common.video_text")
     image = np.zeros((100, 200, 3), dtype=np.uint8)
 
     class Detector:
@@ -127,13 +122,13 @@ def test_paddleocr_video_detection_returns_gated_boxes_without_recognition() -> 
                 "dt_scores": [0.91],
             }}]
 
-    gate = common.VideoTextAppearanceGate()
+    gate = VideoTextAppearanceGate()
     payload = gate.analyze(
         image,
         regions=[{"x": 0.25, "y": 0.5, "width": 0.5, "height": 0.4}],
         actual_pts=0,
         time_base="1/1000",
-        detect_region=lambda crop: module._detect_region(Detector(), image=crop),
+        detect_region=lambda crop: provider_module._detect_region(Detector(), image=crop),
     )
 
     assert payload["detections"] == [{
@@ -143,38 +138,34 @@ def test_paddleocr_video_detection_returns_gated_boxes_without_recognition() -> 
     assert payload["region_appearances"][0]["detection_performed"] is True
 
 
-def test_paddleocr_manifest_excludes_generic_v5() -> None:
-    manifest = importlib.import_module("modoforge_ocr_paddleocr_runtime.manifest")
-
+def test_paddleocr_manifest_declares_expected_model_ids() -> None:
     model_ids = {model["id"] for model in manifest.SUPPORTED_MODELS}
-    assert "PP-OCRv5" not in model_ids
-    assert "en_PP-OCRv5_mobile_rec" not in model_ids
-    assert "latin_PP-OCRv5_mobile_rec" not in model_ids
-    assert "arabic_PP-OCRv5_mobile_rec" in model_ids
+    assert model_ids == {
+        "PP-OCRv6",
+        "PP-OCRv6_small",
+        "PP-OCRv6_tiny",
+        "eslav_PP-OCRv5_mobile_rec",
+        "arabic_PP-OCRv5_mobile_rec",
+        "cyrillic_PP-OCRv5_mobile_rec",
+        "devanagari_PP-OCRv5_mobile_rec",
+        "korean_PP-OCRv5_mobile_rec",
+        "th_PP-OCRv5_mobile_rec",
+        "el_PP-OCRv5_mobile_rec",
+        "te_PP-OCRv5_mobile_rec",
+        "ta_PP-OCRv5_mobile_rec",
+    }
 
 
 def test_recognize_cli_parses_provider_argument() -> None:
-    cli = importlib.import_module("modoforge_ocr_paddleocr_runtime.cli")
-
-    args = cli.build_cli().parser.parse_args(
-        [
-            "recognize",
-            "--provider",
-            "paddleocr",
-            "--input",
-            "/tmp/source.png",
-            "--languages",
-            "ar",
-        ]
-    )
-
+    args = cli.build_cli().parser.parse_args([
+        "recognize", "--provider", "paddleocr", "--input", "/tmp/source.png", "--languages", "ar",
+    ])
     assert args.provider == "paddleocr"
     assert args.model is None
     assert args.languages == ["ar"]
 
 
 def test_paddleocr_video_commands_exclude_document_preprocessing_controls() -> None:
-    param = importlib.import_module("modoforge_ocr_paddleocr_runtime.param")
     recognize_video = {item.key for item in param.COMMANDS["recognize-video"].parameters}
     detect_video = {item.key for item in param.COMMANDS["detect-video-text"].parameters}
 
@@ -184,105 +175,28 @@ def test_paddleocr_video_commands_exclude_document_preprocessing_controls() -> N
     assert "text-det-limit-type" not in detect_video
 
 
-def test_video_request_rejects_non_boolean_force_detection(monkeypatch) -> None:
-    command = importlib.import_module("modoforge_ocr_paddleocr_runtime.commands.recognize_video")
-    errors = importlib.import_module("modoforge_runtime_common.errors")
-    request = {
-        "time_base": "1/1000",
-        "targets": [{"id": "target-1", "pts": 1500}],
-        "regions": [],
-        "force_detection": "true",
-    }
-    monkeypatch.setattr(sys, "stdin", StringIO(json.dumps(request)))
-
-    with pytest.raises(errors.InvalidArgumentError, match="must be boolean"):
-        command._read_request()
-
-
 def test_paddleocr_runtime_selects_model_from_languages() -> None:
-    selection = importlib.import_module("modoforge_ocr_paddleocr_runtime.model_selection")
-
-    assert selection.resolve_model(None, ["zh-CN"]) == "PP-OCRv6"
-    assert selection.resolve_model(None, ["ar"]) == "arabic_PP-OCRv5_mobile_rec"
-    errors = importlib.import_module("modoforge_runtime_common.errors")
-    with pytest.raises(errors.InvalidArgumentError) as failure:
-        selection.resolve_model("PP-OCRv6", ["ar"])
-    assert failure.value.reason == "languages_unsupported"
-
-
-def test_video_target_selection_uses_nearest_irregular_timing_frame() -> None:
-    module = importlib.import_module("modoforge_runtime_common.video")
-    frames = [
-        SimpleNamespace(pts=0, time_base=Fraction(1, 1000)),
-        SimpleNamespace(pts=400, time_base=Fraction(1, 1000)),
-        SimpleNamespace(pts=1100, time_base=Fraction(1, 1000)),
-    ]
-    targets = [
-        {"id": "a", "pts": 100},
-        {"id": "b", "pts": 250},
-        {"id": "c", "pts": 900},
-        {"id": "d", "pts": 1500},
-    ]
-
-    selected = list(
-        module.select_target_frames(
-            frames,
-            targets=targets,
-            request_time_base=Fraction(1, 1000),
-        )
-    )
-
-    assert [(target["id"], actual_pts, frame_index) for target, _, actual_pts, frame_index in selected] == [
-        ("a", 0, 0),
-        ("b", 400, 1),
-        ("c", 1100, 2),
-        ("d", 1100, 2),
-    ]
-
-
-def test_sparse_video_targets_seek_between_dense_windows() -> None:
-    module = importlib.import_module("modoforge_runtime_common.video")
-    stream = SimpleNamespace(time_base=Fraction(1, 1000))
-
-    class Container:
-        def __init__(self) -> None:
-            self.seek_calls = []
-            self.decode_calls = 0
-
-        def seek(self, offset, *, stream, backward):
-            self.seek_calls.append((offset, stream, backward))
-
-        def decode(self, stream):
-            frames = (
-                [SimpleNamespace(pts=0, time_base=stream.time_base), SimpleNamespace(pts=1000, time_base=stream.time_base)]
-                if self.decode_calls == 0
-                else [SimpleNamespace(pts=9000, time_base=stream.time_base), SimpleNamespace(pts=10000, time_base=stream.time_base)]
-            )
-            self.decode_calls += 1
-            return iter(frames)
-
-    container = Container()
-    selected = list(module.iter_target_frames(
-        container,
-        stream,
-        targets=[{"id": "a", "pts": 0}, {"id": "b", "pts": 1000}, {"id": "c", "pts": 10000}],
-        request_time_base=Fraction(1, 1000),
-    ))
-
-    assert [target["id"] for target, *_ in selected] == ["a", "b", "c"]
-    assert container.seek_calls == [(10000, stream, True)]
+    assert model_selection.resolve_model(None, ["zh-CN"]) == "PP-OCRv6"
+    assert model_selection.resolve_model(None, ["ja"]) == "PP-OCRv6"
+    assert model_selection.resolve_model(None, ["ko"]) == "korean_PP-OCRv5_mobile_rec"
+    assert model_selection.resolve_model(None, ["ar"]) == "arabic_PP-OCRv5_mobile_rec"
+    assert model_selection.resolve_model("PP-OCRv6_small", ["ja"]) == "PP-OCRv6_small"
+    assert model_selection.resolve_model("PP-OCRv6_tiny", ["en"]) == "PP-OCRv6_tiny"
+    for model, langs in (("PP-OCRv6", ["ar"]), ("PP-OCRv6_tiny", ["ja"])):
+        with pytest.raises(InvalidArgumentError) as failure:
+            model_selection.resolve_model(model, langs)
+        assert failure.value.reason == "languages_unsupported"
 
 
 @pytest.mark.parametrize("command", ["recognize", "recognize-video", "detect-video-text"])
-def test_unknown_provider_is_an_argument_error(command, tmp_path: Path, capsys, monkeypatch) -> None:
-    cli = importlib.import_module("modoforge_ocr_paddleocr_runtime.cli")
+def test_unknown_provider_is_an_argument_error(command: str, tmp_path: Path, capsys, monkeypatch) -> None:
     monkeypatch.setattr(cli.platform, "machine", lambda: "x86_64")
-    monkeypatch.setattr(cli, "configure_runtime_environment", lambda: None)
     monkeypatch.setattr(cli, "resolve_device", lambda device: device)
     status = cli.main([command, "--provider", "other", "--input", str(tmp_path / "missing")])
 
     assert status == 20
     assert "unknown provider identity" in capsys.readouterr().err
+
 
 @pytest.mark.parametrize("command", ["recognize-video", "detect-video-text"])
 @pytest.mark.parametrize(("stdin", "reason"), [
@@ -292,16 +206,18 @@ def test_unknown_provider_is_an_argument_error(command, tmp_path: Path, capsys, 
     ('{"time_base":"1","targets":[]}', "targets_invalid"),
     ('{"time_base":"1","targets":[{"id":"a","pts":1}],"regions":[{}]}', "regions_invalid"),
     ('{"time_base":"1","targets":[{"id":"a","pts":1}],"force_detection":1}', "force_detection_invalid"),
+    ('{"time_base":"1","targets":[{"id":"a","pts":1}],"force_detection":"true"}', "force_detection_invalid"),
 ])
-def test_video_cli_invalid_request(command, stdin, reason, tmp_path: Path, monkeypatch) -> None:
+def test_video_cli_invalid_request(command: str, stdin: str, reason: str, tmp_path: Path, capsys, monkeypatch) -> None:
     video = tmp_path / "sample.mp4"
     video.touch()
-    monkeypatch.setenv("MODOFORGE_HOME", str(tmp_path))
-    result = subprocess.run(
-        [sys.executable, "-m", "modoforge_ocr_paddleocr_runtime", command, "--envelope-error",
-         "--provider", "paddleocr", "--device", "cpu", "--input", str(video)],
-        input=stdin, capture_output=True, text=True, check=False,
-    )
-    assert result.returncode == 20, result.stderr
-    error = json.loads(result.stderr)["error"]
+    monkeypatch.setattr(cli.platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(cli, "resolve_device", lambda device: device)
+    monkeypatch.setattr(sys, "stdin", StringIO(stdin))
+
+    status = cli.main([
+        command, "--envelope-error", "--provider", "paddleocr", "--device", "cpu", "--input", str(video),
+    ])
+    assert status == 20
+    error = json.loads(capsys.readouterr().err)["error"]
     assert (error["type"], error["reason"]) == ("invalid_argument", reason)

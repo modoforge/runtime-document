@@ -1,8 +1,9 @@
+"""Contract tests for the standalone MinerU document runtime."""
+
 from __future__ import annotations
 
-import argparse
-import importlib
 import json
+import os
 import runpy
 import subprocess
 import sys
@@ -12,28 +13,48 @@ from pathlib import Path
 
 import pytest
 
+from modoforge_document_mineru_runtime import (
+    cli,
+    device,
+    host,
+    manifest,
+    model_assets,
+    model_selection,
+    runtime,
+)
+from modoforge_document_mineru_runtime.providers import mineru as mineru_provider
+from modoforge_document_mineru_runtime.providers import normalize
+from modoforge_document_mineru_runtime.providers.mineru import MinerURuntimeProvider
+from modoforge_runtime_common import model_scan
+from modoforge_runtime_common.errors import InvalidArgumentError, ProviderExecutionError
 
 ROOT = Path(__file__).resolve().parents[1]
 KIT = "/runtime/bin/mineru-kit"
 
-cli = importlib.import_module("modoforge_document_mineru_runtime.cli")
-device = importlib.import_module("modoforge_document_mineru_runtime.device")
-host = importlib.import_module("modoforge_document_mineru_runtime.host")
-manifest = importlib.import_module("modoforge_document_mineru_runtime.manifest")
-mineru_provider = importlib.import_module("modoforge_document_mineru_runtime.providers.mineru")
-model_assets = importlib.import_module("modoforge_document_mineru_runtime.model_assets")
-model_scan = importlib.import_module("modoforge_runtime_common.model_scan")
-model_selection = importlib.import_module("modoforge_document_mineru_runtime.model_selection")
-normalize = importlib.import_module("modoforge_document_mineru_runtime.providers.normalize")
-runtime = importlib.import_module("modoforge_document_mineru_runtime.runtime")
-
-InvalidArgumentError = mineru_provider.InvalidArgumentError
-ProviderExecutionError = mineru_provider.ProviderExecutionError
-MinerURuntimeProvider = mineru_provider.MinerURuntimeProvider
-
 TORCH_INSTALL = frozenset(device.TORCH_MODULES)
 VLLM_INSTALL = TORCH_INSTALL | {"vllm"}
 ONNX_INSTALL = frozenset()
+
+
+def _install_module_tree(monkeypatch, path: str, **attrs: object) -> types.ModuleType:
+    parts = path.split(".")
+    parent: types.ModuleType | None = None
+    for index in range(len(parts)):
+        name = ".".join(parts[: index + 1])
+        is_leaf = index == len(parts) - 1
+        existing = sys.modules.get(name)
+        if not is_leaf and isinstance(existing, types.ModuleType) and getattr(existing, "_test_stub", False):
+            module = existing
+        else:
+            module = types.ModuleType(name)
+            setattr(module, "_test_stub", True)
+            monkeypatch.setitem(sys.modules, name, module)
+        if parent is not None:
+            setattr(parent, parts[index], module)
+        parent = module
+    assert parent is not None
+    vars(parent).update(attrs)
+    return parent
 
 
 def install(
@@ -42,14 +63,13 @@ def install(
 ) -> None:
     """Pretend the runtime is installed with these modules on this host."""
     monkeypatch.setattr(device, "_installed", lambda name: name in modules)
-    monkeypatch.setattr(
-        device, "platform",
-        types.SimpleNamespace(system=lambda: system, machine=lambda: machine),
-    )
+    monkeypatch.setattr(device.platform, "system", lambda: system)
+    monkeypatch.setattr(device.platform, "machine", lambda: machine)
     cuda = types.SimpleNamespace(
-        is_available=lambda: cuda_devices > 0, device_count=lambda: cuda_devices
+        is_available=lambda: cuda_devices > 0,
+        device_count=lambda: cuda_devices,
     )
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(cuda=cuda))
+    _install_module_tree(monkeypatch, "torch", cuda=cuda)
 
 
 def fake_mineru_models(monkeypatch, root: Path, ready: set[str]) -> None:
@@ -67,42 +87,31 @@ def fake_mineru_models(monkeypatch, root: Path, ready: set[str]) -> None:
         repos = (Repo(f"small-{small_backend}"),)
         return repos + (Repo(f"vlm-{vlm_engine}"),) if tier == "standard" else repos
 
-    for name, members in (
-        ("mineru", {}),
-        ("mineru.model", {}),
-        ("mineru.model.registry", {"model_repos_for_tier": model_repos_for_tier}),
-        (
-            "mineru.model.download",
-            {"verify_model_repo": lambda repo: types.SimpleNamespace(ready=repo.name in ready)},
-        ),
-    ):
-        module = types.ModuleType(name)
-        vars(module).update(members)
-        monkeypatch.setitem(sys.modules, name, module)
+    _install_module_tree(monkeypatch, "mineru.model.registry", model_repos_for_tier=model_repos_for_tier)
+    _install_module_tree(
+        monkeypatch,
+        "mineru.model.download",
+        verify_model_repo=lambda repo: types.SimpleNamespace(ready=repo.name in ready),
+    )
 
 
 def test_environment_ignores_inherited_mineru_settings(tmp_path: Path, monkeypatch) -> None:
     install(monkeypatch, TORCH_INSTALL)
-    monkeypatch.setattr(runtime, "RUNTIME", types.SimpleNamespace(models_root=tmp_path))
-    environment = {
-        "PATH": "/usr/bin",
-        "MINERU_CONFIG": "/missing/config.yaml",
-        "MINERU_MODEL_SOURCE": "huggingface",
-        "MINERU_MODEL_BASE_DIR": "/elsewhere",
-        "MINERU_MODEL_VLM_SERVER_URL": "http://remote:30000",
-    }
-    monkeypatch.setattr(runtime.os, "environ", environment)
+    monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(tmp_path))
+    monkeypatch.setenv("MINERU_CONFIG", "/missing/config.yaml")
+    monkeypatch.setenv("MINERU_MODEL_SOURCE", "huggingface")
+    monkeypatch.setenv("MINERU_MODEL_BASE_DIR", "/elsewhere")
+    monkeypatch.setenv("MINERU_MODEL_VLM_SERVER_URL", "http://remote:30000")
 
     runtime.configure_runtime_environment()
-
-    assert environment["PATH"] == "/usr/bin"
-    assert "MINERU_CONFIG" not in environment
-    assert "MINERU_MODEL_SOURCE" not in environment
-    assert environment["MINERU_HOME"] == str(tmp_path)
-    assert environment["MINERU_MODEL_BASE_DIR"] == str(tmp_path / "models")
-    assert environment["MINERU_MODEL_VLM_SERVER_URL"] == ""
-    assert environment["MINERU_MODEL_SMALL_BACKEND"] == "torch"
-    assert environment["MINERU_MODEL_VLM_ENGINE"] == "llama-cpp"
+    models_root = runtime.RUNTIME.models_root
+    assert "MINERU_CONFIG" not in os.environ
+    assert "MINERU_MODEL_SOURCE" not in os.environ
+    assert os.environ["MINERU_HOME"] == str(models_root)
+    assert os.environ["MINERU_MODEL_BASE_DIR"] == str(models_root / "models")
+    assert os.environ["MINERU_MODEL_VLM_SERVER_URL"] == ""
+    assert os.environ["MINERU_MODEL_SMALL_BACKEND"] == "torch"
+    assert os.environ["MINERU_MODEL_VLM_ENGINE"] == "llama-cpp"
 
 
 @pytest.mark.parametrize(
@@ -116,7 +125,6 @@ def test_environment_ignores_inherited_mineru_settings(tmp_path: Path, monkeypat
 )
 def test_backends_follow_installed_packages(monkeypatch, modules, backends) -> None:
     install(monkeypatch, modules)
-
     assert (device.small_backend(), device.vlm_engine()) == backends
 
 
@@ -141,7 +149,7 @@ def test_backends_follow_installed_packages(monkeypatch, modules, backends) -> N
     ),
 )
 def test_device_must_be_usable_by_the_installed_backends(
-    monkeypatch, modules, host_options, requested, expected
+    monkeypatch, modules, host_options, requested, expected,
 ) -> None:
     install(monkeypatch, modules, **host_options)
 
@@ -154,32 +162,41 @@ def test_device_must_be_usable_by_the_installed_backends(
 
 
 def test_subprocess_environment_selects_the_device(monkeypatch) -> None:
-    monkeypatch.setattr(device.os, "environ", {"CUDA_VISIBLE_DEVICES": "3"})
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "3")
+    cpu_env = device.subprocess_environment("cpu")
+    assert cpu_env["MINERU_DEVICE_MODE"] == "cpu"
+    assert cpu_env["MINERU_MODEL_ONNX_DEVICE"] == "cpu"
+    assert cpu_env["MINERU_LLAMA_CPP_BACKEND"] == "cpu"
+    assert cpu_env["CUDA_VISIBLE_DEVICES"] == ""
 
-    assert device.subprocess_environment("cpu") == {
-        "MINERU_DEVICE_MODE": "cpu",
-        "MINERU_MODEL_ONNX_DEVICE": "cpu",
-        "MINERU_LLAMA_CPP_BACKEND": "cpu",
-        "CUDA_VISIBLE_DEVICES": "",
-    }
-    assert device.subprocess_environment("mps") == {
-        "MINERU_DEVICE_MODE": "mps", "CUDA_VISIBLE_DEVICES": "3",
-    }
-    monkeypatch.setattr(device.os, "environ", {"CUDA_VISIBLE_DEVICES": "2,3"})
+    mps_env = device.subprocess_environment("mps")
+    assert mps_env["MINERU_DEVICE_MODE"] == "mps"
+    assert mps_env["CUDA_VISIBLE_DEVICES"] == "3"
+
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "2,3")
     assert device.subprocess_environment("cuda:1")["CUDA_VISIBLE_DEVICES"] == "3"
-    monkeypatch.setattr(device.os, "environ", {})
+
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
     assert device.subprocess_environment("cuda:1")["CUDA_VISIBLE_DEVICES"] == "1"
 
 
-def test_only_analysis_resolves_the_device(monkeypatch) -> None:
+def test_only_analysis_resolves_the_device(tmp_path: Path, capsys, monkeypatch) -> None:
     install(monkeypatch, VLLM_INSTALL)
-    pull = argparse.Namespace(command="models", device="cuda")
+    source = tmp_path / "paper.pdf"
+    source.write_bytes(b"%PDF")
 
-    cli._prepare_arguments(pull)
+    status = cli.main([
+        "analyze", "--envelope-error", "--provider", "mineru", "--input", str(source),
+        "--output-dir", str(tmp_path), "--device", "cuda",
+    ])
+    assert status == 20
+    error = json.loads(capsys.readouterr().err)["error"]
+    assert (error["type"], error["reason"]) == ("invalid_argument", "device_unavailable")
 
-    assert pull.device == "cuda"
-    with pytest.raises(InvalidArgumentError):
-        cli._prepare_arguments(argparse.Namespace(command="analyze", device="cuda"))
+    downloads: list[str] = []
+    monkeypatch.setattr(mineru_provider, "ensure_models", lambda _root, model: downloads.append(model))
+    assert cli.main(["models", "pull", "--model", "standard"]) == 0
+    assert downloads == ["standard"]
 
 
 def test_model_resolution_rejects_language_hints() -> None:
@@ -190,9 +207,7 @@ def test_model_resolution_rejects_language_hints() -> None:
     assert error.value.reason == "languages_unsupported"
 
 
-def test_model_scan_reports_tiers_by_the_repositories_they_share(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_model_scan_reports_tiers_by_the_repositories_they_share(tmp_path: Path, monkeypatch) -> None:
     install(monkeypatch, TORCH_INSTALL)
     ready = {"small-torch", "vlm-llama-cpp"}
     fake_mineru_models(monkeypatch, tmp_path, ready)
@@ -242,7 +257,7 @@ def test_only_incomplete_repositories_are_downloaded(tmp_path: Path, monkeypatch
 
 
 def test_repository_completed_while_waiting_for_the_lock_is_not_downloaded(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch,
 ) -> None:
     install(monkeypatch, ONNX_INSTALL)
     ready: set[str] = set()
@@ -259,9 +274,9 @@ def test_repository_completed_while_waiting_for_the_lock_is_not_downloaded(
         def __exit__(self, *_error) -> None:
             pass
 
-    monkeypatch.setattr("filelock.FileLock", OtherProcessFinishes)
+    _install_module_tree(monkeypatch, "filelock", FileLock=OtherProcessFinishes)
     monkeypatch.setattr(
-        model_assets.subprocess, "run", lambda *_args, **_kwargs: pytest.fail("downloaded")
+        model_assets.subprocess, "run", lambda *_args, **_kwargs: pytest.fail("downloaded"),
     )
 
     model_assets.ensure_models(tmp_path, "basic")
@@ -336,7 +351,8 @@ def test_content_list_normalization_keeps_text_of_every_block_type(tmp_path: Pat
 
 @pytest.fixture
 def parsing(tmp_path: Path, monkeypatch):
-    """Stub MinerU so that parsing writes a result archive; yield the recorded calls."""
+    """Stub MinerU so that parsing writes a result archive; return recorded calls."""
+    monkeypatch.setenv("MODOFORGE_MODELS_DIR", str(tmp_path))
     calls = types.SimpleNamespace(
         commands=[], environments=[], prepared=[], members={
             "markdown.md": "# Overview",
@@ -355,19 +371,19 @@ def parsing(tmp_path: Path, monkeypatch):
                 bundle.writestr(name, content)
         return subprocess.CompletedProcess(command, 0, stdout="Parsed 1 input(s).\n", stderr="log")
 
-    parser = types.ModuleType("mineru.parser")
-    parser.ParseResult = types.SimpleNamespace(
-        from_dict=lambda middle: types.SimpleNamespace(middle_json=middle)
+    _install_module_tree(
+        monkeypatch,
+        "mineru.parser",
+        ParseResult=types.SimpleNamespace(from_dict=lambda middle: types.SimpleNamespace(middle_json=middle)),
     )
-    render = types.ModuleType("mineru.render")
-    render.RenderFormat = types.SimpleNamespace(CONTENT_LIST="content_list")
-    render.render = lambda _middle, _format: CONTENT_LIST
-    for module in (types.ModuleType("mineru"), parser, render):
-        monkeypatch.setitem(sys.modules, module.__name__, module)
+    _install_module_tree(
+        monkeypatch,
+        "mineru.render",
+        RenderFormat=types.SimpleNamespace(CONTENT_LIST="content_list"),
+        render=lambda _middle, _format: CONTENT_LIST,
+    )
     monkeypatch.setattr(mineru_provider, "require_mineru_kit", lambda: KIT)
-    monkeypatch.setattr(
-        mineru_provider, "ensure_models", lambda _root, tier: calls.prepared.append(tier)
-    )
+    monkeypatch.setattr(mineru_provider, "ensure_models", lambda _root, tier: calls.prepared.append(tier))
     monkeypatch.setattr(mineru_provider.subprocess, "run", fake_run)
     return calls
 
@@ -403,7 +419,7 @@ def test_pdf_is_parsed_offline_with_the_requested_tier(tmp_path: Path, parsing) 
         ("image", "image/jpeg"),
     }
     assert all(Path(artifact["path"]).is_file() for artifact in payload["artifacts"])
-    assert json.loads((artifact_dir / "content_list.json").read_text()) == CONTENT_LIST
+    assert json.loads((artifact_dir / "content_list.json").read_text(encoding="utf-8")) == CONTENT_LIST
     assert not (artifact_dir / "paper.zip").exists()
 
 
@@ -423,11 +439,12 @@ def test_undeclared_input_formats_are_rejected(tmp_path: Path, parsing) -> None:
     assert parsing.commands == []
 
 
-def test_failed_parse_reports_the_end_of_the_mineru_log(tmp_path: Path, parsing, monkeypatch) -> None:
+@pytest.mark.usefixtures("parsing")
+def test_failed_parse_reports_the_end_of_the_mineru_log(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(
         mineru_provider.subprocess, "run",
         lambda command, **_kwargs: subprocess.CompletedProcess(
-            command, 1, stdout="", stderr="progress\nError: page limit exceeded\n"
+            command, 1, stdout="", stderr="progress\nError: page limit exceeded\n",
         ),
     )
 
@@ -439,9 +456,13 @@ def test_failed_parse_reports_the_end_of_the_mineru_log(tmp_path: Path, parsing,
 
 def test_host_check_names_missing_cpu_features() -> None:
     cpuinfo = "processor\t: 0\nflags\t\t: fpu sse4_2 avx fma f16c\n"
-
     assert host.missing_cpu_features(cpuinfo) == ["avx2", "bmi2"]
     assert host.missing_cpu_features(cpuinfo.replace("avx fma", "avx avx2 bmi2 fma")) == []
+
+
+@pytest.fixture(scope="module")
+def cuda_build_problems():
+    return runpy.run_path(str(ROOT / "scripts/install/deps/cuda_build.py"))["build_problems"]
 
 
 @pytest.mark.parametrize(
@@ -456,21 +477,18 @@ def test_host_check_names_missing_cpu_features() -> None:
     ),
 )
 def test_cuda_build_check_requires_matching_torch_and_vllm_wheels(
-    tag: str, torch_label: str, vllm_version: str, accepted: bool
+    cuda_build_problems, tag: str, torch_label: str, vllm_version: str, accepted: bool,
 ) -> None:
-    build_problems = runpy.run_path(str(ROOT / "scripts/install/deps/cuda_build.py"))["build_problems"]
     versions = {
         "torch": f"2.13.0{torch_label}",
-        "torchvision": "0.28.0+" + tag,
-        "torchaudio": "2.11.0+" + tag,
+        "torchvision": f"0.28.0+{tag}",
+        "torchaudio": f"2.11.0+{tag}",
         "vllm": vllm_version,
     }
-
-    assert (build_problems(tag, versions) == []) is accepted
+    assert (cuda_build_problems(tag, versions) == []) is accepted
 
 
 def test_unknown_provider_is_an_argument_error(tmp_path: Path, capsys, monkeypatch) -> None:
-    monkeypatch.setattr(cli, "configure_runtime_environment", lambda: None)
     monkeypatch.setattr(cli, "resolve_device", lambda device: device)
     status = cli.main([
         "analyze", "--provider", "other", "--input", str(tmp_path / "missing.pdf"),
