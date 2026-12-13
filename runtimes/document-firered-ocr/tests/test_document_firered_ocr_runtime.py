@@ -276,3 +276,41 @@ def test_unknown_provider_is_an_argument_error(tmp_path: Path, capsys, monkeypat
 
     assert status == 20
     assert "unknown provider identity" in capsys.readouterr().err
+
+
+def test_health_check_and_doctor_environment_only(monkeypatch, capsys) -> None:
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        types.SimpleNamespace(__version__="5.0.0", Qwen3VLForConditionalGeneration=object),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "torch",
+        types.SimpleNamespace(
+            __version__="2.8.0+cu128",
+            cuda=types.SimpleNamespace(is_available=lambda: False),
+            version=types.SimpleNamespace(cuda="12.8"),
+        ),
+    )
+    provider = FireRedOCRRuntimeProvider()
+    assert provider.health_check() == (False, "CUDA is not available")
+    assert provider.health_check(environment_only=True) == (
+        True,
+        "transformers=5.0.0, torch=2.8.0+cu128 (CUDA 12.8 build; no GPU detected)",
+    )
+    monkeypatch.setattr(cli, "configure_runtime_environment", lambda: None)
+    assert cli.main(["doctor", "--environment-only"]) == 0
+    assert "provider firered-ocr: OK" in capsys.readouterr().out
+
+    monkeypatch.setitem(
+        sys.modules,
+        "torch",
+        types.SimpleNamespace(
+            __version__="2.8.0",
+            cuda=types.SimpleNamespace(is_available=lambda: False),
+            version=types.SimpleNamespace(cuda=None),
+        ),
+    )
+    assert cli.main(["doctor", "--environment-only"]) == 1
+    assert "provider firered-ocr: MISSING" in capsys.readouterr().out

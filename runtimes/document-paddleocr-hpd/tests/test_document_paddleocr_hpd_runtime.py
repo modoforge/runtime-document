@@ -192,6 +192,35 @@ def test_health_check_requires_the_customized_vllm_build(monkeypatch) -> None:
     monkeypatch.setattr(hpd, "version", lambda name: "0.17.1+hpdparsing")
     assert provider.health_check() == (True, "vllm=0.17.1+hpdparsing, torch=2.9.0")
 
+    monkeypatch.setitem(
+        sys.modules,
+        "torch",
+        types.SimpleNamespace(
+            __version__="2.10.0+cu128",
+            cuda=types.SimpleNamespace(is_available=lambda: False),
+            version=types.SimpleNamespace(cuda="12.8"),
+        ),
+    )
+    assert provider.health_check() == (False, "CUDA is not available")
+    assert provider.health_check(environment_only=True) == (
+        True,
+        "vllm=0.17.1+hpdparsing, torch=2.10.0+cu128 (CUDA 12.8 build; no GPU detected)",
+    )
+
+    monkeypatch.setitem(
+        sys.modules,
+        "torch",
+        types.SimpleNamespace(
+            __version__="2.10.0",
+            cuda=types.SimpleNamespace(is_available=lambda: False),
+            version=types.SimpleNamespace(cuda=None),
+        ),
+    )
+    assert provider.health_check(environment_only=True) == (
+        False,
+        "CUDA-enabled PyTorch is required",
+    )
+
 
 def test_runtime_cli_and_manifest_are_canonical() -> None:
     runtime_cli = cli.build_cli()

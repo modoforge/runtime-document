@@ -27,7 +27,7 @@ modoforge-runtime-common = { path = "../../runtime-common" }
 [tool.modoforge.runtime]
 schema-version = 1
 display-name = "FireRed-OCR"
-core-dependencies = ["torch", "transformers", "qwen-vl-utils"]
+core-dependencies = ["torch", "transformers"]
 default-python = "3.12"
 profiles = ["cuda"]
 

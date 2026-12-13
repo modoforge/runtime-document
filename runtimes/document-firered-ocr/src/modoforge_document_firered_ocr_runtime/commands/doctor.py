@@ -15,8 +15,8 @@ def check_runtime(_args: argparse.Namespace) -> int | None:
     return None
 
 
-def check_provider(_args: argparse.Namespace) -> int | None:
-    ok, message = DOCUMENT_PROVIDER.health_check()
+def check_provider(args: argparse.Namespace) -> int | None:
+    ok, message = DOCUMENT_PROVIDER.health_check(environment_only=args.environment_only)
     print(f"provider firered-ocr: {'OK' if ok else 'MISSING'} ({message})")
     return None if ok else 1
 

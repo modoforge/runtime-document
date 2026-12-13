@@ -11,6 +11,7 @@ from modoforge_document_firered_ocr_runtime.model_assets import ensure_model
 from modoforge_document_firered_ocr_runtime.prompt import generate_conversation
 from modoforge_document_firered_ocr_runtime.providers.normalize import normalize_document
 from modoforge_document_firered_ocr_runtime.runtime import RUNTIME
+from modoforge_runtime_common.device import check_torch_cuda
 from modoforge_runtime_common.errors import (
     InvalidArgumentError,
     MissingDependencyError,
@@ -54,7 +55,7 @@ class FireRedOCRRuntimeProvider:
                 f"FireRed-OCR analysis failed: {exc}", reason="firered_analysis_failed"
             ) from exc
 
-    def health_check(self) -> tuple[bool, str]:
+    def health_check(self, *, environment_only: bool = False) -> tuple[bool, str]:
         try:
             import torch
             import transformers
@@ -62,9 +63,13 @@ class FireRedOCRRuntimeProvider:
         except (ImportError, OSError) as exc:
             return False, f"{exc.__class__.__name__}: {exc}"
         del Qwen3VLForConditionalGeneration
-        if not torch.cuda.is_available():
-            return False, "CUDA is not available"
-        return True, f"transformers={transformers.__version__}, torch={torch.__version__}"
+        cuda_ok, cuda_detail = check_torch_cuda(torch, environment_only=environment_only)
+        if not cuda_ok:
+            return False, cuda_detail or "CUDA is not available"
+        summary = f"transformers={transformers.__version__}, torch={torch.__version__}"
+        if cuda_detail:
+            summary = f"{summary} ({cuda_detail})"
+        return True, summary
 
     def download_model(self, *, model: str) -> None:
         del model

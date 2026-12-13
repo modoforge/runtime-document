@@ -24,7 +24,7 @@ modoforge-runtime-common = { path = "../../runtime-common" }
 [tool.modoforge.runtime]
 schema-version = 1
 display-name = "PP-StructureV3"
-core-dependencies = ["paddlepaddle", "paddlepaddle-gpu", "paddleocr", "paddlex", "av"]
+core-dependencies = ["paddlepaddle", "paddlepaddle-gpu", "paddleocr", "paddlex"]
 default-python = "3.12"
 profiles = ["cpu", "cuda"]
 

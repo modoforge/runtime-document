@@ -12,6 +12,7 @@ from modoforge_document_paddleocr_hpd_runtime.manifest import DEFAULT_CAPABILITI
 from modoforge_document_paddleocr_hpd_runtime.model_assets import ensure_model
 from modoforge_document_paddleocr_hpd_runtime.providers.normalize import normalize_document
 from modoforge_document_paddleocr_hpd_runtime.runtime import RUNTIME
+from modoforge_runtime_common.device import check_torch_cuda
 from modoforge_runtime_common.errors import (
     InvalidArgumentError,
     MissingDependencyError,
@@ -68,7 +69,7 @@ class HPDParsingRuntimeProvider:
                 reason="hpd_analysis_failed",
             ) from exc
 
-    def health_check(self) -> tuple[bool, str]:
+    def health_check(self, *, environment_only: bool = False) -> tuple[bool, str]:
         try:
             import torch
             import vllm  # noqa: F401
@@ -78,9 +79,13 @@ class HPDParsingRuntimeProvider:
         # Stock vLLM lacks the request forking that hierarchical parallel decoding needs.
         if "hpdparsing" not in vllm_version:
             return False, f"vllm={vllm_version} is not the customized HPD-Parsing build"
-        if not torch.cuda.is_available():
-            return False, "CUDA is not available"
-        return True, f"vllm={vllm_version}, torch={torch.__version__}"
+        cuda_ok, cuda_detail = check_torch_cuda(torch, environment_only=environment_only)
+        if not cuda_ok:
+            return False, cuda_detail or "CUDA is not available"
+        summary = f"vllm={vllm_version}, torch={torch.__version__}"
+        if cuda_detail:
+            summary = f"{summary} ({cuda_detail})"
+        return True, summary
 
     def download_model(self, *, model: str) -> None:
         del model

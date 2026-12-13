@@ -39,7 +39,7 @@ Each runtime declares its dependencies and references `../../runtime-common`
 from its own `pyproject.toml`. Run `uv sync --locked` in a runtime directory
 with a `uv.lock` to reproduce its development environment. Use the runtime's
 profile installer for deployment-specific dependency constraints.
-Use the profile installer for MinerU development as well.
+Use the profile installer for MinerU and HPD-Parsing development as well.
 
 ## Runtime images
 
